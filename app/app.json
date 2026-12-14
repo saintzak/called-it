@@ -1,0 +1,63 @@
+{
+  "expo": {
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
+      "package": "com.saintzak.calledit",
+      "predictiveBackGestureEnabled": false
+    },
+    "experiments": {
+      "reactCompiler": true,
+      "typedRoutes": true
+    },
+    "icon": "./assets/images/icon.png",
+    "ios": {
+      "icon": "./assets/expo.icon"
+    },
+    "name": "Called It",
+    "orientation": "portrait",
+    "plugins": [
+      "./plugins/withReleaseSigning",
+      "./plugins/withShareIntake",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Called It to scan caller profile QR codes and token links."
+        }
+      ],
+      "expo-notifications",
+      [
+        "expo-dev-client",
+        {
+          "showMenuAtLaunch": false,
+          "skipOnboarding": true
+        }
+      ],
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "android": {
+            "image": "./assets/images/splash-icon.png",
+            "imageWidth": 76
+          },
+          "backgroundColor": "#0A0D12"
+        }
+      ],
+      "expo-status-bar",
+      "expo-font"
+    ],
+    "scheme": "calledit",
+    "slug": "called-it",
+    "userInterfaceStyle": "dark",
+    "web": {
+      "favicon": "./assets/images/favicon.png",
+      "output": "static"
+    }
+  }
+}

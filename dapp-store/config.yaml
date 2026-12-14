@@ -1,0 +1,56 @@
+publisher:
+  name: Saintzak
+  website: https://called-it-api.vercel.app
+  email: support@called-it-api.vercel.app
+  support_url: https://called-it-api.vercel.app
+
+app:
+  name: Called It
+  android_package: com.saintzak.calledit
+  min_sdk: 24
+  target_sdk: 36
+  license_url: https://opensource.org/licenses/MIT
+  copyright: Copyright 2026 Saintzak
+
+release:
+  catalog:
+    en-US:
+      name: Called It
+      short_description: Prove market calls on Solana with CoinGecko OHLCV & Seeker SGT.
+      long_description: >-
+        CALLED IT turns crypto market predictions into undeletable, signer-verified
+        Memo v2 records on Solana Devnet, scored deterministically against CoinGecko
+        Pro Onchain OHLCV candles and a SOL/USDC benchmark with Wilson 95% confidence
+        intervals. Share tokens straight from GeckoTerminal, DexScreener, or pump.fun
+        via Android Share Sheet, check 5-metric market safety conditions before calling,
+        audit callers in person via Camera QR or .skr lookup, and verify sybil resistance
+        via Solana Seeker Genesis Tokens on mainnet.
+      new_in_version: >-
+        Initial release: Android Share Sheet token intake, MWA 2.0 Sign-In / SignMessage /
+        sponsored Memo v2 commits, CoinGecko OHLCV benchmark scoring, Camera QR audit,
+        and Seeker Genesis Token + .skr verification.
+  media:
+    - purpose: icon
+      uri: ./icon-512.png
+    - purpose: banner
+      uri: ./banner-1200x600.png
+    - purpose: screenshot
+      uri: ../docs/screenshots/01-call-bonk.png
+    - purpose: screenshot
+      uri: ../docs/screenshots/02-share-intake.png
+    - purpose: screenshot
+      uri: ../docs/screenshots/03-record.png
+    - purpose: screenshot
+      uri: ../docs/screenshots/04-audit.png
+    - purpose: screenshot
+      uri: ../docs/screenshots/05-audit-qr.png
+    - purpose: screenshot
+      uri: ../docs/screenshots/07-info-siws.png
+
+solana_mobile_dapp_publisher_portal:
+  testing_instructions: >-
+    Install Fake Wallet (or any MWA 2.0 wallet) on Android/Seeker. Open Trust & Info
+    to test 0-SOL Sign-In With Solana (SIWS) and Message Signing. Use the Call tab
+    (or share any GeckoTerminal/DexScreener Solana URL) to inspect 5-field CoinGecko
+    conditions and commit a devnet call. Scan any profile QR or lookup a .skr domain
+    in the Audit tab.
