@@ -1,0 +1,25 @@
+{
+  "name": "called-it-proxy",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sync:core": "node scripts/sync-core.mjs",
+    "prebuild": "node scripts/sync-core.mjs",
+    "build": "node scripts/sync-core.mjs && tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/sync-core.mjs && vitest run"
+  },
+  "dependencies": {
+    "@solana-mobile/skr-domain": "^1.1.1",
+    "@solana-mobile/skr-genesis-token": "^1.0.1",
+    "@solana/kit": "^8.5.0",
+    "bs58": "^6.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@vercel/node": "^5.1.0",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.2"
+  }
+}
