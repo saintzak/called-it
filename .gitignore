@@ -1,0 +1,14 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+android/.gradle/
+android/app/build/
+.expo/
+.vercel/
+dist/
+coverage/
+.DS_Store
+Thumbs.db
