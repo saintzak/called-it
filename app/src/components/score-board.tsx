@@ -4,10 +4,35 @@ import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, T
 import { formatHorizonLabel, type ScoredCall } from '@/core/index'
 import type { ScoreResponse, SeekerProfileResponse, TokenMetaEntry } from '@/services/api'
 import type { PendingCallItem } from '@/services/storage'
-import { MONO_FONT, PALETTE, TABULAR_NUMS, formatAgeHours, formatSignedPct, formatUsd, shortAddr } from '@/theme'
+import {
+  MONO_FONT,
+  PALETTE,
+  TABULAR_NUMS,
+  formatAgeHours,
+  formatSignedPct,
+  formatSignedPct2,
+  formatUsd,
+  formatUsdPrecise,
+  shortAddr,
+} from '@/theme'
 import { AttributionFooter } from './attribution-footer'
 
 type FilterKind = 'all' | 'open' | 'closed' | 'flagged'
+
+function formatMintFreeze(flags: string | null | undefined): string {
+  switch (flags) {
+    case '00':
+      return 'Mint & Freeze renounced ✓'
+    case '10':
+      return 'Mint active · Freeze renounced'
+    case '01':
+      return 'Mint renounced · Freeze active'
+    case '11':
+      return 'Mint active · Freeze active'
+    default:
+      return '—'
+  }
+}
 
 export function ScoreBoard({
   score,
@@ -191,7 +216,11 @@ export function ScoreBoard({
           <DenomChip label="Closed" value={String(summary.closedCalls)} />
           <DenomChip label="Open" value={String(summary.openCalls)} />
           <DenomChip label="Unscorable" value={String(summary.unscorableCalls)} warn={summary.unscorableCalls > 0} />
-          <DenomChip label="Hedged" value={String(summary.hedgedCalls)} warn={summary.hedgedCalls > 0} />
+          <DenomChip
+            label={summary.hedgedExcludedCount > 0 ? 'Hedged (Excl.)' : 'Hedged'}
+            value={String(summary.hedgedCalls)}
+            warn={summary.hedgedCalls > 0}
+          />
           <DenomChip label="Spoof Ignored" value={String(summary.spoofedDroppedCount)} />
         </View>
       </View>
@@ -301,7 +330,7 @@ const CallRowCard = memo(function CallRowCard({
   meta?: TokenMetaEntry
   onPress: (c: ScoredCall) => void
 }) {
-  const symbol = meta?.symbol || shortAddr(call.payload.mint)
+  const symbol = (meta?.symbol || shortAddr(call.payload.mint)).toUpperCase()
   const isUp = call.payload.direction === 'U'
   const horizonLabel = formatHorizonLabel(call.payload.horizonSec)
 
@@ -345,7 +374,12 @@ const CallRowCard = memo(function CallRowCard({
             hour: '2-digit',
             minute: '2-digit',
           })}{' '}
-          · {call.candleResolution} candles{call.entryStale ? ' · stale entry' : ''}
+          · {call.candleResolution} candles
+          {call.entryStale
+            ? call.status === 'open'
+              ? ' · entry pending (next candle)'
+              : ' · prior closed candle'
+            : ''}
         </Text>
       </View>
 
@@ -366,7 +400,7 @@ function CallEvidenceContent({
   meta?: TokenMetaEntry
   onClose: () => void
 }) {
-  const symbol = meta?.symbol || shortAddr(call.payload.mint)
+  const symbol = (meta?.symbol || shortAddr(call.payload.mint)).toUpperCase()
   const snap = call.payload.snapshot
 
   return (
@@ -383,29 +417,38 @@ function CallEvidenceContent({
 
       <View style={styles.evBlock}>
         <Text style={styles.evHeading}>OHLCV Candle Proof ({call.candleResolution})</Text>
-        <EvRow label="Entry Candle Open" value={formatUsd(call.entryPrice)} />
+        <EvRow label="Entry Candle Open" value={formatUsdPrecise(call.entryPrice)} />
         <EvRow label="Entry Timestamp" value={call.entryTs ? new Date(call.entryTs * 1000).toUTCString() : '—'} />
         <EvRow
           label={call.status === 'open' ? 'Live Mark Price' : 'Exit Candle Close'}
-          value={formatUsd(call.status === 'open' ? call.livePrice : call.exitPrice)}
+          value={formatUsdPrecise(call.status === 'open' ? call.livePrice : call.exitPrice)}
         />
         <EvRow
           label="Exit Timestamp"
           value={call.exitTs ? new Date(call.exitTs * 1000).toUTCString() : 'Awaiting horizon'}
         />
-        <EvRow label="Call Return" value={formatSignedPct(call.directionalReturn)} />
-        <EvRow label="SOL Benchmark" value={formatSignedPct(call.solReturn)} />
-        <EvRow label="Alpha vs SOL" value={formatSignedPct(call.alphaVsSol)} />
+        <EvRow label="Token Return (Raw)" value={formatSignedPct2(call.tokenReturn)} />
+        <EvRow label="SOL Benchmark" value={formatSignedPct2(call.solReturn)} />
+        <EvRow
+          label={call.payload.direction === 'U' ? 'Alpha vs SOL (UP)' : 'Alpha vs SOL (DOWN)'}
+          value={formatSignedPct2(call.alphaVsSol)}
+        />
+        {call.tokenReturn !== null && call.solReturn !== null && call.alphaVsSol !== null ? (
+          <Text style={[styles.formulaNote, TABULAR_NUMS, { fontFamily: MONO_FONT, fontSize: 11 }]}>
+            {`${call.payload.direction === 'U' ? '+1' : '−1'} × (${formatSignedPct2(call.tokenReturn)} − ${formatSignedPct2(call.solReturn)}) = ${formatSignedPct2(call.alphaVsSol)}`}
+          </Text>
+        ) : null}
         {call.solEntryTs && call.solExitTs ? (
           <EvRow label="Benchmark Window Match" value="Exact 1:1 candle window ✓" />
         ) : null}
         <EvRow
           label="Best / Worst Excursion"
-          value={`${formatSignedPct(call.bestReturn)} / ${formatSignedPct(call.worstReturn)}`}
+          value={`${formatSignedPct2(call.bestReturn)} / ${formatSignedPct2(call.worstReturn)}`}
         />
         {call.entryStale ? (
           <Text style={styles.staleNote}>
-            Stale entry fallback: last prior candle was {Math.round(call.entryStaleSec / 60)}m before block time.
+            Prior-candle entry fallback: last closed candle was {Math.round(call.entryStaleSec / 60)}m before block
+            time.
           </Text>
         ) : null}
         {call.reason ? <Text style={styles.staleNote}>Status reason: {call.reason}</Text> : null}
@@ -417,7 +460,7 @@ function CallEvidenceContent({
         <EvRow label="Pool Age" value={formatAgeHours(snap.poolAgeHours)} />
         <EvRow label="24h Buy/Sell" value={snap.buySellRatio !== null ? `${snap.buySellRatio.toFixed(2)}x` : '—'} />
         <EvRow label="Top-10 Holders" value={snap.top10Pct !== null ? `${snap.top10Pct.toFixed(1)}%` : '—'} />
-        <EvRow label="Mint/Freeze Flags" value={snap.mintFreeze ?? '—'} />
+        <EvRow label="Mint/Freeze Flags" value={formatMintFreeze(snap.mintFreeze)} />
       </View>
 
       <View style={styles.linkGroup}>

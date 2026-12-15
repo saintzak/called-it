@@ -4,6 +4,8 @@
 
 CALLED IT is a native Android application for Solana Mobile (built with Expo / React Native and Solana Mobile Wallet Adapter 2.0) that turns market calls into undeletable, signer-verified Memo v2 commitments on Solana Devnet and scores them deterministically against CoinGecko Onchain OHLCV candles and a SOL/USDC benchmark.
 
+> **Network Model:** Calls are committed on **Solana Devnet** (0-SOL sponsored path — no mainnet SOL spent), while token metadata and OHLCV candles come from real Solana Mainnet liquidity pools via CoinGecko Pro.
+
 Live Backend Proxy: `https://called-it-api.vercel.app`
 
 ---
@@ -24,7 +26,7 @@ Once recorded on Solana Devnet, calls cannot be edited or deleted, and both the 
 +-----------------------------------+        HTTPS (Zero Keys in APK)        +-------------------------------------+
 | Native Android App (Expo / RN)    | -------------------------------------> | Vercel Serverless Proxy             |
 |                                   |                                        | https://called-it-api.vercel.app    |
-| - Android Share Sheet (ACTION_SEND|                                        |                                     |
+| - Share Sheet (ACTION_SEND)       |                                        |                                     |
 | - Clipboard token/URL detection   |                                        | - COINGECKO_API_KEY isolated on srv |
 | - MWA 2.0 (Connect, SIWS, Co-sign)| <------------------------------------- | - Strict route & mint/pool allowlist|
 | - Camera QR Scanner & Profile QR  |        JSON + Partial-Signed Tx        | - Solana Kit devnet RPC + Memo parse|
@@ -50,16 +52,39 @@ Once recorded on Solana Devnet, calls cannot be edited or deleted, and both the 
 - **Zero-Backdating OHLCV Benchmark Scoring**: Each Devnet call (`UP` or `DOWN` over `15m`, `1h`, `4h`, `24h`, or `7d`) resolves deterministically against CoinGecko Onchain OHLCV candles (`/api/cg/ohlcv`) using the open of the first candle starting at or after transaction `blockTime` (falling back only to the last fully closed candle) and compares directional return against the SOL/USDC pool (`Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE`) over identical `(resolution, entryTs, exitTs)` timestamps.
 - **Zero Keys in APK + Required Attribution**: `COINGECKO_API_KEY` stays strictly server-side in Vercel environment variables (`https://called-it-api.vercel.app`) with route allowlisting and rate limiting. Every market surface visibly links to [CoinGecko](https://www.coingecko.com/en/api) (`Data provided by CoinGecko`) and [GeckoTerminal](https://www.geckoterminal.com) (`On-chain data by GeckoTerminal`).
 
+### Upstream CoinGecko Pro Endpoints Used (via Server Proxy)
+
+| Upstream Endpoint | Proxy Consumer | Purpose |
+| :--- | :--- | :--- |
+| `GET /onchain/networks/solana/tokens/{mint}` | `/api/cg/token` | Spot USD price, reserve liquidity, token symbol & name |
+| `GET /onchain/networks/solana/tokens/{mint}/info` | `/api/cg/token` | Mint/freeze authority status, top-10 holder % distribution, GT score |
+| `GET /onchain/networks/solana/tokens/{mint}/pools?page=1` | `/api/cg/token` | Pool ranking by volume, trade count, and major quote pair |
+| `GET /onchain/networks/solana/tokens/{mint}/top_holders?holders=10` | `/api/cg/token` | Fallback top-10 holder concentration lookup |
+| `GET /onchain/networks/solana/pools/{pool}` | `/api/cg/pool-to-token` | Resolve shared GeckoTerminal / DexScreener pool URL to token mint |
+| `GET /onchain/networks/solana/pools/{pool}/ohlcv/{minute\|hour}` | `/api/cg/ohlcv`, `/api/score/:addr` | Time-bounded OHLCV candles (`aggregate=1`, `before_timestamp`, `token=`) for calls & `SOL/USDC` |
+| `GET /onchain/simple/networks/solana/token_price/{mints}` | `/api/cg/price`, `/api/score/:addr` | Live mark prices for open calls |
+| `GET /onchain/networks/solana/tokens/multi/{mints}` | `/api/score/:addr` | Batched symbol & token image metadata for Record and Audit lists |
+| `GET /key` | `/api/health` | Live API plan rate limit (`500 rpm`) and remaining monthly credits |
+
 ## How Solana Mobile Is Used
 
 - **Official Template + MWA 2.0 Flows**: Scaffolded from Solana Mobile's `expo-kit-wallet` template (`com.saintzak.calledit`). Supports one-tap MWA 2.0 wallet connect, 0-SOL Sign-In With Solana (SIWS), off-chain message signing, and Devnet `ci1` Memo v2 transaction co-signing (including optional fee-sponsored transactions built server-side).
 - **Android-Native Mobile Workflows**: Registers custom `ACTION_SEND` intent handling (`withShareIntake`) for one-tap token sharing from Chrome, X, or Telegram, detects copied token URLs/mints on clipboard, schedules `expo-notifications` (`AndroidImportance.HIGH`) alarms at `blockTime + horizonSec` deep-linking to Record, and provides an `expo-camera` QR reticle (`calledit:///audit?addr=...`) alongside a shareable Caller Profile QR.
 - **Seeker Identity & dApp Store Readiness**: Verifies Solana Mainnet Seeker Genesis Token (`SGT`) ownership and `.skr` domains (`/api/seeker/:addrOrDomain`) to anchor sybil-resistant caller records, with complete publishing metadata and assets in [`dapp-store/`](./dapp-store).
 
-## Installable APK & Provenance
+## Installable APK, Demo Video & Judge Quick-Start
 
 - **Build Provenance**: Brand-new project built from scratch for the Solana Mobile Long Tail track (no prior codebase reused).
-- **Android Build**: Universal signed release APK (`arm64-v8a` + `x86_64`, `minSdk 24`, `targetSdk 36`, `versionName 1.0.0`) compiled locally via `./gradlew assembleRelease` (GitHub Release APK link attached upon public repository release).
+- **Android Build**: Universal signed release APK (`arm64-v8a` + `x86_64`, `minSdk 24`, `targetSdk 36`, `versionName 1.0.0`, `103,772,816` bytes, SHA-256 `9D4C13AB723EB25D7958EDFCD11B9E48F342982724836D1AA8D927175DC57FCC`) compiled locally via `./gradlew assembleRelease` (GitHub Release APK download URL added on public release).
+- **Demo Video (`<= 3:00`)**: Public 1080p walkthrough link added on final release publish.
+
+### Judge Quick-Start (0 SOL Required)
+
+1. Install **Solana Mobile Fake Wallet** on Android 16 / emulator (or connect any MWA-compatible wallet for 0-SOL SIWS).
+2. Install `called-it-v1.0.0-universal-release.apk` (`com.saintzak.calledit`).
+3. Open **Call**, connect Fake Wallet (`0 SOL`), pick any token (or Share from GeckoTerminal via Android Share Sheet), and tap **Record** to sign a fee-sponsored Devnet call in one MWA prompt.
+4. Open **Audit**, look up live verified wallet `5VKupeHZKmjBQbGEb3J7rCpdQPikhYde2BbHcWRu1N8g` (or tap **My Wallet**), and open any closed row's **Evidence** modal to verify raw token return, SOL return, and exact 1:1 candle timestamps.
+5. Open **Info** to run **Sign-In With Solana (0 SOL)** and inspect live proxy rate limit & sponsor SOL balance from `https://called-it-api.vercel.app/api/health`.
 
 ## Screenshots
 
@@ -71,7 +96,7 @@ Captured on Android 16 (`seeker36`) with Fake Wallet and SystemUI demo mode enab
 
 | Verified Record & Wilson 95% CI | Trust & Info (0-SOL SIWS) |
 | :---: | :---: |
-| <img src="./docs/screenshots/03-record.png" width="320" alt="Verified devnet scoreboard showing 6/10 calls beating SOL with Wilson 95% confidence interval" /> | <img src="./docs/screenshots/07-info-siws.png" width="320" alt="0-SOL SIWS verification and proxy health" /> |
+| <img src="./docs/screenshots/03-record.png" width="320" alt="Verified devnet scoreboard showing 4/10 calls beating SOL with 0 hedged overlaps and Wilson 95% CI" /> | <img src="./docs/screenshots/07-info-siws.png" width="320" alt="0-SOL SIWS verification and proxy health" /> |
 
 Additional verified captures (`03b-evidence-modal.png`, `04-audit.png`, `05-audit-qr.png`, `06-camera-scanner.png`) live under [`docs/screenshots/`](./docs/screenshots).
 
@@ -90,7 +115,7 @@ Additional verified captures (`03b-evidence-modal.png`, `04-audit.png`, `05-audi
 ### 1. Run Core & Proxy Typechecks and Unit Tests
 
 ```bash
-# Sync shared core modules, typecheck, and run core Vitest suite (14 tests)
+# Sync shared core modules, typecheck, and run core Vitest suite (15 tests)
 cd core
 npm run typecheck
 npm test

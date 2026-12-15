@@ -311,8 +311,9 @@ describe('signer verification, scoring, hedges & Wilson CI', () => {
     expect(summary.deadPoolCalls).toBe(1);
     expect(summary.unscorableCalls).toBe(1);
     expect(summary.hedgedCalls).toBe(2);
-    expect(summary.beatSolCount).toBe(1);
-    expect(summary.wilsonVsSol.n).toBe(2);
+    expect(summary.hedgedExcludedCount).toBe(2);
+    expect(summary.beatSolCount).toBe(0);
+    expect(summary.wilsonVsSol.n).toBe(0);
 
     const c1 = summary.calls.find((c) => c.signature === 'c1-up')!;
     expect(c1.directionalReturn).toBeCloseTo(0.2, 6);
@@ -326,8 +327,9 @@ describe('signer verification, scoring, hedges & Wilson CI', () => {
     expect(c4.directionalReturn).toBeCloseTo(0.2, 6);
 
     const verdict = buildVerdict(summary, 'self');
-    expect(verdict.flagsSummary).toContain('2 hedged');
+    expect(verdict.flagsSummary).toContain('2 hedged (2 excluded)');
     expect(verdict.flagsSummary).toContain('1 unscorable/dead');
+    expect(verdict.explanation).toContain('excluded');
   });
 
   it('matches reference Wilson 95% CI and non-overlapping hedge boundary', () => {
@@ -504,5 +506,98 @@ describe('signer verification, scoring, hedges & Wilson CI', () => {
     expect(scored.beatSol).toBe(true);
     expect(summary.wilsonVsSol.n).toBe(1);
     expect(summary.beatSolCount).toBe(1);
+  });
+
+  it('excludes hedged UP/DOWN pairs from Wilson wins and sample size n', () => {
+    const tokenCandles: OhlcvTuple[] = [];
+    const solCandles: OhlcvTuple[] = [];
+    // Monotonically rising token vs flat SOL: every UP call beats SOL, every DOWN call loses vs SOL.
+    for (let ts = 1000; ts <= 40_000; ts += 60) {
+      const tokenPrice = 1.0 + (ts - 1000) * 0.0001;
+      tokenCandles.push([ts, tokenPrice, tokenPrice, tokenPrice, tokenPrice, 500]);
+      solCandles.push([ts, 1.0, 1.0, 1.0, 1.0, 1000]);
+    }
+
+    const txs: OnchainTxRecord[] = [];
+    for (let i = 0; i < 2; i += 1) {
+      const bt = 1000 + i * 2000;
+      txs.push({
+        signature: `win-${i}`,
+        blockTime: bt,
+        err: null,
+        signers: [CALLER_WALLET],
+        memos: [
+          encodeCallMemo({
+            mint: BONK_MINT,
+            pool: BONK_POOL,
+            direction: 'U',
+            horizonSec: 900,
+            snapshot: { liquidityUsd: 50000, poolAgeHours: 100, buySellRatio: 1.1, top10Pct: 20, mintFreeze: '00' },
+          }),
+        ],
+      });
+    }
+    for (let i = 0; i < 8; i += 1) {
+      const bt = 5000 + i * 2000;
+      txs.push({
+        signature: `loss-${i}`,
+        blockTime: bt,
+        err: null,
+        signers: [CALLER_WALLET],
+        memos: [
+          encodeCallMemo({
+            mint: BONK_MINT,
+            pool: BONK_POOL,
+            direction: 'D',
+            horizonSec: 900,
+            snapshot: { liquidityUsd: 50000, poolAgeHours: 100, buySellRatio: 1.1, top10Pct: 20, mintFreeze: '00' },
+          }),
+        ],
+      });
+    }
+    // 5 overlapping hedged UP/DOWN pairs (10 hedged calls) spaced clear of all unhedged calls
+    for (let p = 0; p < 5; p += 1) {
+      const bt = 22_000 + p * 2000;
+      for (const dir of ['U', 'D'] as const) {
+        txs.push({
+          signature: `hedge-${p}-${dir}`,
+          blockTime: dir === 'U' ? bt : bt + 60,
+          err: null,
+          signers: [CALLER_WALLET],
+          memos: [
+            encodeCallMemo({
+              mint: BONK_MINT,
+              pool: BONK_POOL,
+              direction: dir,
+              horizonSec: 900,
+              snapshot: { liquidityUsd: 50000, poolAgeHours: 100, buySellRatio: 1.1, top10Pct: 20, mintFreeze: '00' },
+            }),
+          ],
+        });
+      }
+    }
+
+    const verified = filterSignerVerifiedCalls(txs, CALLER_WALLET);
+    const summary = scorePortfolio({
+      wallet: CALLER_WALLET,
+      calls: verified.calls,
+      spoofedDroppedCount: 0,
+      candlesByPool: { [BONK_POOL]: { resolution: '1m', tuples: tokenCandles } },
+      solBundle: { resolution: '1m', tuples: solCandles },
+      livePricesByMint: {},
+      nowSec: 45_000,
+    });
+
+    expect(summary.totalCalls).toBe(20);
+    expect(summary.closedCalls).toBe(20);
+    expect(summary.hedgedCalls).toBe(10);
+    expect(summary.hedgedExcludedCount).toBe(10);
+    expect(summary.wilsonVsSol.wins).toBe(2);
+    expect(summary.wilsonVsSol.n).toBe(10);
+    expect(summary.beatSolCount).toBe(2);
+
+    const verdict = buildVerdict(summary, 'audit');
+    expect(verdict.headline).toContain('2/10 calls');
+    expect(verdict.explanation).toContain('10 hedged calls excluded from Wilson CI');
   });
 });

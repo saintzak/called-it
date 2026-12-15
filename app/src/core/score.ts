@@ -123,6 +123,7 @@ export interface PortfolioScoreSummary {
   unscorableCalls: number;
   deadPoolCalls: number;
   hedgedCalls: number;
+  hedgedExcludedCount: number;
   spoofedDroppedCount: number;
   beatSolCount: number;
   positiveReturnCount: number;
@@ -408,6 +409,7 @@ export function scorePortfolio(params: {
   let unscorableCalls = 0;
   let deadPoolCalls = 0;
   let hedgedCalls = 0;
+  let hedgedExcludedCount = 0;
   let beatSolCount = 0;
   let positiveReturnCount = 0;
   let scoredBenchmarkedCount = 0;
@@ -424,6 +426,10 @@ export function scorePortfolio(params: {
       unscorableCalls += 1;
     } else if (s.status === 'closed') {
       closedCalls += 1;
+      if (s.hedged) {
+        hedgedExcludedCount += 1;
+        continue;
+      }
       if ((s.directionalReturn ?? 0) > 0) positiveReturnCount += 1;
       if (s.beatSol !== null) {
         scoredBenchmarkedCount += 1;
@@ -441,6 +447,7 @@ export function scorePortfolio(params: {
     unscorableCalls,
     deadPoolCalls,
     hedgedCalls,
+    hedgedExcludedCount,
     spoofedDroppedCount,
     beatSolCount,
     positiveReturnCount,

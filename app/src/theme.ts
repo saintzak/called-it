@@ -84,6 +84,30 @@ export function formatSignedPct(r: number | null | undefined): string {
   return `${sign}${pct.toFixed(1)}%`
 }
 
+export function formatSignedPct2(r: number | null | undefined): string {
+  if (r === null || r === undefined || !Number.isFinite(r)) return '—'
+  const pct = r * 100
+  const rounded = Math.abs(pct) < 0.005 ? 0 : pct
+  const sign = rounded > 0 ? '+' : ''
+  return `${sign}${rounded.toFixed(2)}%`
+}
+
+export function formatUsdPrecise(n: number | null | undefined): string {
+  if (n === null || n === undefined || !Number.isFinite(n)) return '—'
+  if (n < 0) return `-${formatUsdPrecise(-n)}`
+  if (n === 0) return '$0.00'
+  if (n >= 100) return formatUsd(n)
+  if (n >= 1e-10) {
+    const decimals = Math.min(12, Math.max(4, Math.floor(-Math.log10(n)) + 5))
+    const rounded = Number(n.toPrecision(5))
+    return `$${rounded
+      .toFixed(decimals)
+      .replace(/(\.\d*?[1-9])0+$/, '$1')
+      .replace(/\.0+$/, '.00')}`
+  }
+  return `$${n.toExponential(4)}`
+}
+
 export function formatAgeHours(hours: number | null | undefined): string {
   if (hours === null || hours === undefined || !Number.isFinite(hours)) return '—'
   if (hours < 24) return `${Math.round(hours)}h`
