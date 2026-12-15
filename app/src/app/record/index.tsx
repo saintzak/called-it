@@ -1,21 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useFocusEffect, useRouter } from 'expo-router'
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ScoreBoard } from '@/components/score-board'
 import { WalletHeader } from '@/components/wallet-header'
 import { formatError } from '@/features/wallet/util/format-error'
 import { api } from '@/services/api'
-import { getPendingCalls, removeConfirmedPendingCalls, type PendingCallItem } from '@/services/storage'
+import { getPendingCalls, removeConfirmedPendingCalls } from '@/services/storage'
 import { PALETTE } from '@/theme'
 
 export default function RecordScreen() {
   const router = useRouter()
   const { account, connect } = useMobileWallet()
   const walletAddr = account?.address.toString() ?? null
-  const [pendingCalls, setPendingCalls] = useState<PendingCallItem[]>([])
 
   const scoreQuery = useQuery({
     enabled: Boolean(walletAddr),
@@ -35,21 +34,20 @@ export default function RecordScreen() {
   useFocusEffect(
     useCallback(() => {
       if (walletAddr) {
-        setPendingCalls(getPendingCalls(walletAddr))
         void refetchScore()
-      } else {
-        setPendingCalls([])
       }
-    }, [walletAddr, refetchScore])
+    }, [walletAddr, refetchScore]),
   )
 
   useEffect(() => {
     if (scoreQuery.data && walletAddr) {
       const confirmed = new Set(scoreQuery.data.summary.calls.map((c) => c.signature))
       removeConfirmedPendingCalls(confirmed)
-      setPendingCalls(getPendingCalls(walletAddr))
     }
   }, [scoreQuery.data, walletAddr])
+
+  const confirmedSigs = new Set((scoreQuery.data?.summary.calls ?? []).map((c) => c.signature))
+  const pendingCalls = walletAddr ? getPendingCalls(walletAddr).filter((p) => !confirmedSigs.has(p.signature)) : []
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
@@ -60,7 +58,8 @@ export default function RecordScreen() {
           <View style={styles.connectCard}>
             <Text style={styles.connectTitle}>Should you put real money on your gut?</Text>
             <Text style={styles.connectBody}>
-              Connect your Solana wallet (0 SOL needed) to audit every call you signed on-chain, scored against CoinGecko OHLCV candles and a SOL benchmark.
+              Connect your Solana wallet (0 SOL needed) to audit every call you signed on-chain, scored against
+              CoinGecko OHLCV candles and a SOL benchmark.
             </Text>
             <Pressable onPress={() => void connect().catch(() => {})} style={styles.connectBtn}>
               <Text style={styles.connectBtnText}>Connect Wallet (0 SOL)</Text>

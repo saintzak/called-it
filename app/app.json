@@ -55,6 +55,7 @@
     "scheme": "calledit",
     "slug": "called-it",
     "userInterfaceStyle": "dark",
+    "version": "1.0.0",
     "web": {
       "favicon": "./assets/images/favicon.png",
       "output": "static"

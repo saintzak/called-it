@@ -123,9 +123,7 @@ export default function InfoScreen() {
 
           {proofTitle ? (
             <View style={[styles.resultBox, proofOk ? styles.resultOk : styles.resultWarn]}>
-              <Text style={[styles.resultTitle, { color: proofOk ? PALETTE.up : PALETTE.amber }]}>
-                {proofTitle}
-              </Text>
+              <Text style={[styles.resultTitle, { color: proofOk ? PALETTE.up : PALETTE.amber }]}>{proofTitle}</Text>
               {proofDetail ? <Text style={styles.resultDetail}>{proofDetail}</Text> : null}
             </View>
           ) : null}
@@ -142,21 +140,13 @@ export default function InfoScreen() {
           <Text style={[styles.monoLine, { fontFamily: MONO_FONT }]}>{API_BASE}</Text>
           {h?.ok ? (
             <View style={styles.kvList}>
-              <KvRow
-                label="CoinGecko Rate Limit"
-                value={`${h.coingecko?.rate_limit_request_per_minute ?? '?'} rpm`}
-              />
+              <KvRow label="CoinGecko Rate Limit" value={`${h.coingecko?.rate_limit_request_per_minute ?? '?'} rpm`} />
               <KvRow
                 label="Monthly Credits Left"
-                value={
-                  h.coingecko?.current_remaining_monthly_calls?.toLocaleString() ?? '—'
-                }
+                value={h.coingecko?.current_remaining_monthly_calls?.toLocaleString() ?? '—'}
               />
               <KvRow label="Cluster" value={h.cluster} />
-              <KvRow
-                label="Sponsor Fee Wallet"
-                value={h.sponsorAddress ? shortAddr(h.sponsorAddress) : '—'}
-              />
+              <KvRow label="Sponsor Fee Wallet" value={h.sponsorAddress ? shortAddr(h.sponsorAddress) : '—'} />
               <KvRow
                 label="Sponsor Balance"
                 value={
@@ -172,9 +162,7 @@ export default function InfoScreen() {
                 }
                 warn={
                   Boolean(h.sponsorBalanceError) ||
-                  (h.sponsorDevnetSol !== null &&
-                    h.sponsorDevnetSol !== undefined &&
-                    h.sponsorDevnetSol < 0.05)
+                  (h.sponsorDevnetSol !== null && h.sponsorDevnetSol !== undefined && h.sponsorDevnetSol < 0.05)
                 }
               />
             </View>
@@ -184,7 +172,8 @@ export default function InfoScreen() {
             </Text>
           )}
           <Text style={styles.noteText}>
-            Zero CoinGecko API keys are bundled in this APK. All market & OHLCV calls route through the server proxy with strict route allowlisting.
+            Zero CoinGecko API keys are bundled in this APK. All market & OHLCV calls route through the server proxy
+            with strict route allowlisting.
           </Text>
         </View>
 
@@ -192,19 +181,24 @@ export default function InfoScreen() {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Anti-Cheat & Scoring Rules</Text>
           <Text style={styles.bullet}>
-            • No-lookahead entry: uses the open of the first CoinGecko OHLCV candle starting at or after tx blockTime. If no trade follows your tx, uses the last fully-closed candle before block time.
+            • No-lookahead entry: uses the open of the first CoinGecko OHLCV candle starting at or after tx blockTime.
+            If no trade follows your tx, uses the last fully-closed candle before block time.
           </Text>
           <Text style={styles.bullet}>
-            • Benchmark alpha: Alpha vs SOL = sign × (token return − SOL return) over the same candle window (+1 UP, −1 DOWN).
+            • Benchmark alpha: Alpha vs SOL = sign × (token return − SOL return) over the same candle window (+1 UP, −1
+            DOWN).
           </Text>
           <Text style={styles.bullet}>
-            • Signer-verified history: only Memo v2 `ci1` transactions where the target wallet is a true transaction signer count (prevents non-signer spoofing).
+            • Signer-verified history: only Memo v2 `ci1` transactions where the target wallet is a true transaction
+            signer count (prevents non-signer spoofing).
           </Text>
           <Text style={styles.bullet}>
-            • Honest denominator: dead pools, unscorable calls, and overlapping opposite-direction hedges are always surfaced and never dropped.
+            • Honest denominator: dead pools, unscorable calls, and overlapping opposite-direction hedges are always
+            surfaced and never dropped.
           </Text>
           <Text style={styles.bullet}>
-            • Seeker anti-sybil: Seeker Genesis Token (Token-2022) ownership + .skr domains are verified on Solana mainnet-beta.
+            • Seeker anti-sybil: Seeker Genesis Token (Token-2022) ownership + .skr domains are verified on Solana
+            mainnet-beta.
           </Text>
           <AttributionFooter asOf={h?.coingecko?.asOf} stale={h?.coingecko?.stale} />
         </View>

@@ -74,8 +74,7 @@ export default function CallScreen() {
   const { client } = useAppCluster()
   const { account, connect } = wallet
 
-  const { incomingShare, clearIncomingShare, clipboardCandidate, clearClipboardCandidate } =
-    useMobileIntakeSignals()
+  const { incomingShare, clearIncomingShare, clipboardCandidate, clearClipboardCandidate } = useMobileIntakeSignals()
 
   const [inputText, setInputText] = useState<string>('')
   const [target, setTarget] = useState<TargetSelection>({
@@ -95,7 +94,7 @@ export default function CallScreen() {
 
   useEffect(() => {
     if (!intakeBanner) return
-    const timer = setTimeout(() => setIntakeBanner(null), 5000)
+    const timer = setTimeout(() => setIntakeBanner(null), 8000)
     return () => clearTimeout(timer)
   }, [intakeBanner])
 
@@ -133,21 +132,27 @@ export default function CallScreen() {
     if (!raw || raw === lastHandledShareRef.current) return
     lastHandledShareRef.current = raw
     const parsed = parseTokenIntake(raw)
-    if (parsed) {
-      void loadParsedIntake(parsed, `via Share · ${formatSourceName(parsed.source)}`)
-    } else {
-      setInputErr('Shared link or address is not a valid Solana mint or pool URL.')
-    }
+    const timer = setTimeout(() => {
+      if (parsed) {
+        void loadParsedIntake(parsed, `via Share · ${formatSourceName(parsed.source)}`)
+      } else {
+        setInputErr('Shared link or address is not a valid Solana mint or pool URL.')
+      }
+    }, 0)
+    return () => clearTimeout(timer)
   }, [shareText, loadParsedIntake])
 
   useEffect(() => {
     if (!incomingShare) return
     const share = incomingShare
-    clearIncomingShare()
-    const trimmed = share.rawText.trim()
-    if (trimmed === lastHandledShareRef.current) return
-    lastHandledShareRef.current = trimmed
-    void loadParsedIntake(share.parsed, `via Share · ${formatSourceName(share.parsed.source)}`)
+    const timer = setTimeout(() => {
+      clearIncomingShare()
+      const trimmed = share.rawText.trim()
+      if (trimmed === lastHandledShareRef.current) return
+      lastHandledShareRef.current = trimmed
+      void loadParsedIntake(share.parsed, `via Share · ${formatSourceName(share.parsed.source)}`)
+    }, 0)
+    return () => clearTimeout(timer)
   }, [incomingShare, clearIncomingShare, loadParsedIntake])
 
   const tokenQuery = useQuery<TokenConditionsCard>({
@@ -223,7 +228,7 @@ export default function CallScreen() {
           top10Pct: card.top10Pct,
           mintFreeze: buildMintFreezeFlags(
             card.mintAuthority === null ? null : card.mintAuthority === 'yes',
-            card.freezeAuthority === null ? null : card.freezeAuthority === 'yes'
+            card.freezeAuthority === null ? null : card.freezeAuthority === 'yes',
           ),
         },
       })
@@ -300,11 +305,7 @@ export default function CallScreen() {
             <Pressable onPress={() => void handlePaste()} style={styles.iconBtn}>
               <Ionicons color={PALETTE.accent} name="clipboard-outline" size={18} />
             </Pressable>
-            <Pressable
-              disabled={resolvingInput}
-              onPress={() => void handleSubmitInput()}
-              style={styles.goBtn}
-            >
+            <Pressable disabled={resolvingInput} onPress={() => void handleSubmitInput()} style={styles.goBtn}>
               <Text style={styles.goBtnText}>{resolvingInput ? '...' : 'Go'}</Text>
             </Pressable>
           </View>
@@ -328,9 +329,7 @@ export default function CallScreen() {
                   }}
                   style={[styles.quickChip, active && styles.quickChipActive]}
                 >
-                  <Text style={[styles.quickText, active && styles.quickTextActive]}>
-                    {qt.label}
-                  </Text>
+                  <Text style={[styles.quickText, active && styles.quickTextActive]}>{qt.label}</Text>
                 </Pressable>
               )
             })}
@@ -361,25 +360,15 @@ export default function CallScreen() {
           <View style={styles.dirRow}>
             <Pressable
               onPress={() => setDirection('U')}
-              style={[
-                styles.dirBtn,
-                direction === 'U' ? styles.dirBtnUpActive : styles.dirBtnIdle,
-              ]}
+              style={[styles.dirBtn, direction === 'U' ? styles.dirBtnUpActive : styles.dirBtnIdle]}
             >
-              <Text style={[styles.dirBtnText, direction === 'U' && { color: PALETTE.up }]}>
-                ↑ UP (Outperform)
-              </Text>
+              <Text style={[styles.dirBtnText, direction === 'U' && { color: PALETTE.up }]}>↑ UP (Outperform)</Text>
             </Pressable>
             <Pressable
               onPress={() => setDirection('D')}
-              style={[
-                styles.dirBtn,
-                direction === 'D' ? styles.dirBtnDownActive : styles.dirBtnIdle,
-              ]}
+              style={[styles.dirBtn, direction === 'D' ? styles.dirBtnDownActive : styles.dirBtnIdle]}
             >
-              <Text style={[styles.dirBtnText, direction === 'D' && { color: PALETTE.down }]}>
-                ↓ DOWN (Fade)
-              </Text>
+              <Text style={[styles.dirBtnText, direction === 'D' && { color: PALETTE.down }]}>↓ DOWN (Fade)</Text>
             </Pressable>
           </View>
 
@@ -392,9 +381,7 @@ export default function CallScreen() {
                   onPress={() => setHorizonSec(sec)}
                   style={[styles.hChip, active && styles.hChipActive]}
                 >
-                  <Text style={[styles.hText, active && styles.hTextActive]}>
-                    {formatHorizonLabel(sec)}
-                  </Text>
+                  <Text style={[styles.hText, active && styles.hTextActive]}>{formatHorizonLabel(sec)}</Text>
                 </Pressable>
               )
             })}
@@ -421,9 +408,7 @@ export default function CallScreen() {
               <View style={styles.successActions}>
                 <Pressable
                   onPress={() =>
-                    void Linking.openURL(
-                      `https://explorer.solana.com/tx/${commitResult.signature}?cluster=devnet`
-                    )
+                    void Linking.openURL(`https://explorer.solana.com/tx/${commitResult.signature}?cluster=devnet`)
                   }
                   style={styles.secAction}
                 >
@@ -442,11 +427,7 @@ export default function CallScreen() {
         <Pressable
           disabled={commitDisabled}
           onPress={() => void handleCommit()}
-          style={[
-            styles.commitBtn,
-            !account && styles.commitBtnConnect,
-            commitDisabled && styles.commitBtnDisabled,
-          ]}
+          style={[styles.commitBtn, !account && styles.commitBtnConnect, commitDisabled && styles.commitBtnDisabled]}
         >
           {committing ? (
             <ActivityIndicator color={PALETTE.bg} />

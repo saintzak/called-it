@@ -4,18 +4,8 @@ import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera'
 import * as Clipboard from 'expo-clipboard'
 import { useLocalSearchParams } from 'expo-router'
-import React, { useEffect, useRef, useState } from 'react'
-import {
-  Keyboard,
-  Linking,
-  Pressable,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { Keyboard, Linking, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { QrMatrix } from '@/components/qr-matrix'
 import { ScoreBoard } from '@/components/score-board'
@@ -23,7 +13,7 @@ import { WalletHeader } from '@/components/wallet-header'
 import { isValidSolanaAddress, parseProfileInput } from '@/core/index'
 import { formatError } from '@/features/wallet/util/format-error'
 import { api } from '@/services/api'
-import { getRecentAudits, saveRecentAudit, type RecentAuditItem } from '@/services/storage'
+import { getRecentAudits, saveRecentAudit } from '@/services/storage'
 import { PALETTE, TABULAR_NUMS, shortAddr } from '@/theme'
 
 type AuditTabMode = 'lookup' | 'my-qr'
@@ -32,47 +22,38 @@ export default function AuditScreen() {
   const { account, connect } = useMobileWallet()
   const myAddr = account?.address.toString() ?? null
   const { addr: deepAddr } = useLocalSearchParams<{ addr?: string }>()
-  const handledDeepAddrRef = useRef<string | null>(null)
+  const rawDeep = typeof deepAddr === 'string' ? deepAddr.trim() : ''
+  const parsedDeep = useMemo(() => (rawDeep ? parseProfileInput(rawDeep) : null), [rawDeep])
 
-  const [tabMode, setTabMode] = useState<AuditTabMode>('lookup')
+  const [tabState, setTabState] = useState<{ deepRaw: string; mode: AuditTabMode }>({
+    deepRaw: rawDeep,
+    mode: 'lookup',
+  })
+  const effectiveTabMode: AuditTabMode =
+    tabState.deepRaw === rawDeep ? tabState.mode : parsedDeep ? 'lookup' : tabState.mode
+
   const [queryText, setQueryText] = useState('')
-  const [activeLookup, setActiveLookup] = useState<string>('')
+  const [customLookup, setCustomLookup] = useState<{ deepRaw: string; val: string } | null>(null)
+  const effectiveLookup =
+    customLookup && customLookup.deepRaw === rawDeep ? customLookup.val : (parsedDeep?.addressOrDomain ?? myAddr ?? '')
+
   const [inputErr, setInputErr] = useState<string | null>(null)
   const [scannerOpen, setScannerOpen] = useState(false)
   const scanLockRef = useRef(false)
   const [copiedQr, setCopiedQr] = useState(false)
-  const [recent, setRecent] = useState<RecentAuditItem[]>(() => getRecentAudits())
 
   const [camPerm, requestCamPerm] = useCameraPermissions()
 
-  useEffect(() => {
-    const raw = typeof deepAddr === 'string' ? deepAddr.trim() : ''
-    if (raw && raw !== handledDeepAddrRef.current) {
-      const parsed = parseProfileInput(raw)
-      if (parsed) {
-        handledDeepAddrRef.current = raw
-        setTabMode('lookup')
-        setInputErr(null)
-        setQueryText(parsed.addressOrDomain)
-        setActiveLookup(parsed.addressOrDomain)
-        return
-      }
-    }
-    if (!activeLookup && myAddr) {
-      setActiveLookup(myAddr)
-    }
-  }, [deepAddr, myAddr, activeLookup])
-
   const seekerQuery = useQuery({
-    enabled: Boolean(activeLookup),
-    queryFn: () => api.getSeekerProfile(activeLookup),
-    queryKey: ['audit-seeker', activeLookup],
+    enabled: Boolean(effectiveLookup),
+    queryFn: () => api.getSeekerProfile(effectiveLookup),
+    queryKey: ['audit-seeker', effectiveLookup],
     retry: 1,
     staleTime: 60_000,
   })
 
-  const directAddr = isValidSolanaAddress(activeLookup) ? activeLookup : null
-  const resolvedAddr = directAddr ?? (seekerQuery.data?.address ?? null)
+  const directAddr = isValidSolanaAddress(effectiveLookup) ? effectiveLookup : null
+  const resolvedAddr = directAddr ?? seekerQuery.data?.address ?? null
 
   const scoreQuery = useQuery({
     enabled: Boolean(resolvedAddr),
@@ -83,7 +64,7 @@ export default function AuditScreen() {
   })
 
   const myScoreQuery = useQuery({
-    enabled: Boolean(myAddr) && tabMode === 'my-qr',
+    enabled: Boolean(myAddr) && effectiveTabMode === 'my-qr',
     queryFn: () => api.getScore(myAddr!, 'self'),
     queryKey: ['score', myAddr, 'self'],
     retry: 1,
@@ -91,7 +72,7 @@ export default function AuditScreen() {
   })
 
   const mySeekerQuery = useQuery({
-    enabled: Boolean(myAddr) && tabMode === 'my-qr',
+    enabled: Boolean(myAddr) && effectiveTabMode === 'my-qr',
     queryFn: () => api.getSeekerProfile(myAddr!),
     queryKey: ['audit-seeker', myAddr],
     retry: 1,
@@ -107,9 +88,10 @@ export default function AuditScreen() {
         isSeekerVerified: s.isSeekerVerified,
         checkedAt: Date.now(),
       })
-      setRecent(getRecentAudits())
     }
   }, [seekerQuery.data])
+
+  const recent = getRecentAudits()
 
   function submitLookup(raw: string) {
     Keyboard.dismiss()
@@ -120,7 +102,7 @@ export default function AuditScreen() {
     }
     setInputErr(null)
     setQueryText(parsed.addressOrDomain)
-    setActiveLookup(parsed.addressOrDomain)
+    setCustomLookup({ deepRaw: rawDeep, val: parsed.addressOrDomain })
   }
 
   async function openCameraScanner() {
@@ -132,7 +114,7 @@ export default function AuditScreen() {
         setInputErr(
           granted.canAskAgain === false
             ? 'Camera permission denied. Enable Camera in Android App Settings.'
-            : 'Camera permission is required to scan caller QR codes.'
+            : 'Camera permission is required to scan caller QR codes.',
         )
         return
       }
@@ -154,7 +136,7 @@ export default function AuditScreen() {
     }
     scanLockRef.current = true
     setScannerOpen(false)
-    setTabMode('lookup')
+    setTabState({ deepRaw: rawDeep, mode: 'lookup' })
     submitLookup(parsed.addressOrDomain)
   }
 
@@ -166,38 +148,34 @@ export default function AuditScreen() {
         {/* Mode Toggle */}
         <View style={styles.modeRow}>
           <Pressable
-            onPress={() => setTabMode('lookup')}
-            style={[styles.modeBtn, tabMode === 'lookup' && styles.modeBtnActive]}
+            onPress={() => setTabState({ deepRaw: rawDeep, mode: 'lookup' })}
+            style={[styles.modeBtn, effectiveTabMode === 'lookup' && styles.modeBtnActive]}
           >
             <Ionicons
-              color={tabMode === 'lookup' ? PALETTE.bg : PALETTE.muted}
+              color={effectiveTabMode === 'lookup' ? PALETTE.bg : PALETTE.muted}
               name="scan-outline"
               size={15}
             />
-            <Text style={[styles.modeText, tabMode === 'lookup' && styles.modeTextActive]}>
-              Scan / Lookup
-            </Text>
+            <Text style={[styles.modeText, effectiveTabMode === 'lookup' && styles.modeTextActive]}>Scan / Lookup</Text>
           </Pressable>
 
           <Pressable
             onPress={() => {
               setScannerOpen(false)
-              setTabMode('my-qr')
+              setTabState({ deepRaw: rawDeep, mode: 'my-qr' })
             }}
-            style={[styles.modeBtn, tabMode === 'my-qr' && styles.modeBtnActive]}
+            style={[styles.modeBtn, effectiveTabMode === 'my-qr' && styles.modeBtnActive]}
           >
             <Ionicons
-              color={tabMode === 'my-qr' ? PALETTE.bg : PALETTE.muted}
+              color={effectiveTabMode === 'my-qr' ? PALETTE.bg : PALETTE.muted}
               name="qr-code-outline"
               size={15}
             />
-            <Text style={[styles.modeText, tabMode === 'my-qr' && styles.modeTextActive]}>
-              My Profile QR
-            </Text>
+            <Text style={[styles.modeText, effectiveTabMode === 'my-qr' && styles.modeTextActive]}>My Profile QR</Text>
           </Pressable>
         </View>
 
-        {tabMode === 'lookup' ? (
+        {effectiveTabMode === 'lookup' ? (
           <>
             {scannerOpen ? (
               <View style={styles.scannerBox}>
@@ -249,14 +227,14 @@ export default function AuditScreen() {
                 </Pressable>
               </View>
 
-              {(myAddr || recent.length > 0) ? (
+              {myAddr || recent.length > 0 ? (
                 <View style={styles.chipRow}>
                   {myAddr ? (
                     <Pressable
                       onPress={() => submitLookup(myAddr)}
-                      style={[styles.chip, activeLookup === myAddr && styles.chipActive]}
+                      style={[styles.chip, effectiveLookup === myAddr && styles.chipActive]}
                     >
-                      <Text style={[styles.chipText, activeLookup === myAddr && styles.chipTextActive]}>
+                      <Text style={[styles.chipText, effectiveLookup === myAddr && styles.chipTextActive]}>
                         My Wallet
                       </Text>
                     </Pressable>
@@ -268,11 +246,9 @@ export default function AuditScreen() {
                       <Pressable
                         key={r.address}
                         onPress={() => submitLookup(r.address)}
-                        style={[styles.chip, activeLookup === r.address && styles.chipActive]}
+                        style={[styles.chip, effectiveLookup === r.address && styles.chipActive]}
                       >
-                        <Text
-                          style={[styles.chipText, activeLookup === r.address && styles.chipTextActive]}
-                        >
+                        <Text style={[styles.chipText, effectiveLookup === r.address && styles.chipTextActive]}>
                           {r.label}
                         </Text>
                       </Pressable>
@@ -292,18 +268,19 @@ export default function AuditScreen() {
               ) : null}
             </View>
 
-            {!activeLookup ? (
+            {!effectiveLookup ? (
               <View style={styles.promptCard}>
                 <Text style={styles.promptTitle}>Verify any Solana caller before copying</Text>
                 <Text style={styles.promptBody}>
-                  Scan a caller QR or enter any Solana address or .skr domain to audit signer-verified devnet calls and mainnet Seeker Genesis Token ownership.
+                  Scan a caller QR or enter any Solana address or .skr domain to audit signer-verified devnet calls and
+                  mainnet Seeker Genesis Token ownership.
                 </Text>
               </View>
             ) : !directAddr && seekerQuery.data && !seekerQuery.data.found ? (
               <View style={styles.notFoundCard}>
                 <Text style={styles.notFoundTitle}>Domain not found on mainnet</Text>
                 <Text style={styles.notFoundBody}>
-                  {activeLookup} is not registered or expired in AllDomains .skr.
+                  {effectiveLookup} is not registered or expired in AllDomains .skr.
                 </Text>
               </View>
             ) : !directAddr && seekerQuery.error ? (
@@ -336,7 +313,8 @@ export default function AuditScreen() {
               <>
                 <Text style={styles.qrTitle}>Connect wallet to generate your Profile QR</Text>
                 <Text style={styles.qrSub}>
-                  Anyone scanning your QR verifies your signer-verified devnet call record and Seeker Genesis Token badge.
+                  Anyone scanning your QR verifies your signer-verified devnet call record and Seeker Genesis Token
+                  badge.
                 </Text>
                 <Pressable onPress={() => void connect().catch(() => {})} style={styles.connectBtn}>
                   <Text style={styles.connectText}>Connect Wallet (0 SOL)</Text>
@@ -346,7 +324,8 @@ export default function AuditScreen() {
               <>
                 <Text style={styles.qrTitle}>Your Caller Profile QR</Text>
                 <Text style={styles.qrSub}>
-                  Scan with Called It or Android Camera to audit this wallet&apos;s verified hit rate before trusting a call.
+                  Scan with Called It or Android Camera to audit this wallet&apos;s verified hit rate before trusting a
+                  call.
                 </Text>
                 <QrMatrix value={`calledit:///audit?addr=${myAddr}`} size={208} />
                 <Text selectable style={styles.qrAddr}>
@@ -381,12 +360,7 @@ export default function AuditScreen() {
                       ? `n=${myScoreQuery.data.summary.totalCalls} calls · beat SOL ${myScoreQuery.data.summary.beatSolCount}/${myScoreQuery.data.summary.wilsonVsSol.n} · 95% CI ${Math.round(myScoreQuery.data.summary.wilsonVsSol.low * 100)}–${Math.round(myScoreQuery.data.summary.wilsonVsSol.high * 100)}%`
                       : 'Loading verified call stats…'}
                   </Text>
-                  <Text
-                    style={[
-                      styles.qrSgtLine,
-                      mySeekerQuery.data?.isSeekerVerified && { color: PALETTE.seeker },
-                    ]}
-                  >
+                  <Text style={[styles.qrSgtLine, mySeekerQuery.data?.isSeekerVerified && { color: PALETTE.seeker }]}>
                     {mySeekerQuery.data?.isSeekerVerified
                       ? `Seeker-Verified Caller · SGT #${mySeekerQuery.data.memberNumbers[0] ?? '—'}`
                       : 'Standard Solana wallet · devnet call record active'}

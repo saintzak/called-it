@@ -11,9 +11,7 @@ export function AttributionFooter({
   stale?: boolean
   compact?: boolean
 }) {
-  const timeLabel = asOf
-    ? new Date(asOf).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : null
+  const timeLabel = asOf ? new Date(asOf).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null
 
   return (
     <View style={[styles.wrap, compact && styles.wrapCompact]}>

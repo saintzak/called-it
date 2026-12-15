@@ -1,4 +1,4 @@
-const { withAppBuildGradle, withGradleProperties } = require('@expo/config-plugins');
+const { withAppBuildGradle, withGradleProperties } = require('@expo/config-plugins')
 
 /**
  * Configures signingConfigs.release from external Gradle properties (e.g. E:/gradle-home/gradle.properties)
@@ -7,20 +7,20 @@ const { withAppBuildGradle, withGradleProperties } = require('@expo/config-plugi
 module.exports = function withReleaseSigning(config) {
   config = withGradleProperties(config, (mod) => {
     const upsert = (key, value) => {
-      const existing = mod.modResults.find((item) => item.type === 'property' && item.key === key);
+      const existing = mod.modResults.find((item) => item.type === 'property' && item.key === key)
       if (existing) {
-        existing.value = value;
+        existing.value = value
       } else {
-        mod.modResults.push({ type: 'property', key, value });
+        mod.modResults.push({ type: 'property', key, value })
       }
-    };
-    upsert('android.enableMinifyInReleaseBuilds', 'false');
-    upsert('android.cmakeVersion', '3.31.6');
-    return mod;
-  });
+    }
+    upsert('android.enableMinifyInReleaseBuilds', 'false')
+    upsert('android.cmakeVersion', '3.31.6')
+    return mod
+  })
 
   return withAppBuildGradle(config, (mod) => {
-    let contents = mod.modResults.contents;
+    let contents = mod.modResults.contents
 
     if (!contents.includes('CALLEDIT_UPLOAD_STORE_FILE')) {
       const releaseConfigBlock = `
@@ -36,20 +36,17 @@ module.exports = function withReleaseSigning(config) {
                 keyAlias 'androiddebugkey'
                 keyPassword 'android'
             }
-        }`;
+        }`
 
-      contents = contents.replace(
-        /signingConfigs\s*\{/,
-        `signingConfigs {${releaseConfigBlock}`
-      );
+      contents = contents.replace(/signingConfigs\s*\{/, `signingConfigs {${releaseConfigBlock}`)
     }
 
     contents = contents.replace(
       /(buildTypes\s*\{[\s\S]*?release\s*\{[\s\S]*?signingConfig\s+)signingConfigs\.debug/,
-      '$1signingConfigs.release'
-    );
+      '$1signingConfigs.release',
+    )
 
-    mod.modResults.contents = contents;
-    return mod;
-  });
-};
+    mod.modResults.contents = contents
+    return mod
+  })
+}

@@ -36,7 +36,7 @@ function AppTabs() {
     void Linking.getInitialURL()
       .then(async (initialUrl) => {
         const isShareLaunch = Boolean(
-          initialUrl && (initialUrl.includes('shareText=') || initialUrl.includes('://share'))
+          initialUrl && (initialUrl.includes('shareText=') || initialUrl.includes('://share')),
         )
         const lastResp = await Notifications.getLastNotificationResponseAsync()
         if (!lastResp) return
@@ -81,11 +81,7 @@ function AppTabs() {
         name="record"
         options={{
           tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons
-              color={color as string}
-              name={focused ? 'stats-chart' : 'stats-chart-outline'}
-              size={size}
-            />
+            <Ionicons color={color as string} name={focused ? 'stats-chart' : 'stats-chart-outline'} size={size} />
           ),
           title: 'Record',
         }}

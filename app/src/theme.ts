@@ -26,7 +26,7 @@ export const PALETTE = {
 } as const
 
 export const TABULAR_NUMS = {
-  fontVariant: ['tabular-nums'] as ('tabular-nums')[],
+  fontVariant: ['tabular-nums'] as 'tabular-nums'[],
 }
 
 export const MONO_FONT = Platform.select({

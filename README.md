@@ -98,7 +98,7 @@ cd core
 npm run typecheck
 npm test
 
-# Sync core into proxy, verify SHA-256 parity + pagination/security tests (7 tests)
+# Sync core into proxy, verify SHA-256 parity + pagination/security tests (9 tests)
 cd ../proxy
 npm run typecheck
 npm test

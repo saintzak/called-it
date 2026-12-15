@@ -8,9 +8,7 @@ import type {
   VerdictMode,
 } from '@/core/index'
 
-export const API_BASE = (
-  process.env.EXPO_PUBLIC_API_BASE_URL || 'https://called-it-api.vercel.app'
-).replace(/\/+$/, '')
+export const API_BASE = (process.env.EXPO_PUBLIC_API_BASE_URL || 'https://called-it-api.vercel.app').replace(/\/+$/, '')
 
 export interface AttributionInfo {
   text: string
@@ -138,7 +136,10 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   }
   if (!resp.ok) {
     const errMsg =
-      parsed && typeof parsed === 'object' && 'error' in parsed && typeof (parsed as { error: unknown }).error === 'string'
+      parsed &&
+      typeof parsed === 'object' &&
+      'error' in parsed &&
+      typeof (parsed as { error: unknown }).error === 'string'
         ? (parsed as { error: string }).error
         : `HTTP ${resp.status}`
     throw new Error(errMsg)

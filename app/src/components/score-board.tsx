@@ -1,27 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import React, { memo, useCallback, useMemo, useState } from 'react'
-import {
-  ActivityIndicator,
-  Linking,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native'
+import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { formatHorizonLabel, type ScoredCall } from '@/core/index'
 import type { ScoreResponse, SeekerProfileResponse, TokenMetaEntry } from '@/services/api'
 import type { PendingCallItem } from '@/services/storage'
-import {
-  MONO_FONT,
-  PALETTE,
-  TABULAR_NUMS,
-  formatAgeHours,
-  formatSignedPct,
-  formatUsd,
-  shortAddr,
-} from '@/theme'
+import { MONO_FONT, PALETTE, TABULAR_NUMS, formatAgeHours, formatSignedPct, formatUsd, shortAddr } from '@/theme'
 import { AttributionFooter } from './attribution-footer'
 
 type FilterKind = 'all' | 'open' | 'closed' | 'flagged'
@@ -60,21 +43,16 @@ export function ScoreBoard({
       case 'closed':
         return list.filter((c) => c.status === 'closed')
       case 'flagged':
-        return list.filter(
-          (c) => c.hedged || c.status === 'unscorable' || c.status === 'dead_pool' || c.entryStale
-        )
+        return list.filter((c) => c.hedged || c.status === 'unscorable' || c.status === 'dead_pool' || c.entryStale)
       default:
         return list
     }
   }, [score, filter])
 
-  const indexedSigs = useMemo(
-    () => new Set((score?.summary.calls ?? []).map((c) => c.signature)),
-    [score]
-  )
+  const indexedSigs = useMemo(() => new Set((score?.summary.calls ?? []).map((c) => c.signature)), [score])
   const unindexedPending = useMemo(
     () => pendingCalls.filter((p) => !indexedSigs.has(p.signature)),
-    [pendingCalls, indexedSigs]
+    [pendingCalls, indexedSigs],
   )
 
   const handleOpenCall = useCallback((call: ScoredCall) => {
@@ -84,10 +62,7 @@ export function ScoreBoard({
   const seekerCard =
     seeker?.isSeekerVerified || seekerError ? (
       <View
-        style={[
-          styles.seekerCard,
-          seeker?.isSeekerVerified ? styles.seekerCardVerified : styles.seekerCardStandard,
-        ]}
+        style={[styles.seekerCard, seeker?.isSeekerVerified ? styles.seekerCardVerified : styles.seekerCardStandard]}
       >
         <View style={styles.seekerTop}>
           <Ionicons
@@ -95,12 +70,7 @@ export function ScoreBoard({
             name={seeker?.isSeekerVerified ? 'shield-checkmark' : 'alert-circle-outline'}
             size={18}
           />
-          <Text
-            style={[
-              styles.seekerTitle,
-              seeker?.isSeekerVerified && { color: PALETTE.seeker },
-            ]}
-          >
+          <Text style={[styles.seekerTitle, seeker?.isSeekerVerified && { color: PALETTE.seeker }]}>
             {seeker?.isSeekerVerified
               ? `Seeker-Verified Caller · SGT #${seeker.memberNumbers[0] ?? '—'}`
               : 'Seeker Genesis Token check unavailable (503)'}
@@ -108,9 +78,7 @@ export function ScoreBoard({
         </View>
         {seeker?.address ? (
           <Text style={[styles.seekerAddr, { fontFamily: MONO_FONT }]}>
-            {seeker.skrDomain
-              ? `${seeker.skrDomain} · ${shortAddr(seeker.address)}`
-              : shortAddr(seeker.address)}
+            {seeker.skrDomain ? `${seeker.skrDomain} · ${shortAddr(seeker.address)}` : shortAddr(seeker.address)}
           </Text>
         ) : null}
         <Text style={styles.seekerSub}>
@@ -157,17 +125,11 @@ export function ScoreBoard({
 
   const { summary, verdict, tokenMeta } = score
   const toneColor =
-    verdict.tone === 'positive'
-      ? PALETTE.up
-      : verdict.tone === 'caution'
-        ? PALETTE.amber
-        : PALETTE.seeker
+    verdict.tone === 'positive' ? PALETTE.up : verdict.tone === 'caution' ? PALETTE.amber : PALETTE.seeker
 
   const noSgtFootnote =
     !seeker?.isSeekerVerified && !seekerError ? (
-      <Text style={styles.noSgtFootnote}>
-        No Seeker Genesis Token on this wallet — calls still count.
-      </Text>
+      <Text style={styles.noSgtFootnote}>No Seeker Genesis Token on this wallet — calls still count.</Text>
     ) : null
 
   if (summary.totalCalls === 0 && unindexedPending.length === 0) {
@@ -186,9 +148,7 @@ export function ScoreBoard({
               <Ionicons color={PALETTE.muted} name="refresh" size={16} />
             </Pressable>
           </View>
-          <Text style={styles.heroHeadline}>
-            {isAudit ? 'No verified calls yet' : 'Should you trade your gut?'}
-          </Text>
+          <Text style={styles.heroHeadline}>{isAudit ? 'No verified calls yet' : 'Should you trade your gut?'}</Text>
           <Text style={styles.heroExplanation}>
             {isAudit
               ? 'No signer-verified calls from this caller yet — nothing to trust or fade.'
@@ -214,9 +174,7 @@ export function ScoreBoard({
       <View style={styles.heroCard}>
         <View style={styles.heroTop}>
           <View style={[styles.verdictPill, { borderColor: toneColor }]}>
-            <Text style={[styles.verdictPillText, { color: toneColor }]}>
-              {verdict.verdictLabel}
-            </Text>
+            <Text style={[styles.verdictPillText, { color: toneColor }]}>{verdict.verdictLabel}</Text>
           </View>
           <Pressable onPress={onRefresh} style={styles.refreshBtn}>
             <Ionicons color={PALETTE.muted} name="refresh" size={16} />
@@ -232,20 +190,9 @@ export function ScoreBoard({
         <View style={styles.denomRow}>
           <DenomChip label="Closed" value={String(summary.closedCalls)} />
           <DenomChip label="Open" value={String(summary.openCalls)} />
-          <DenomChip
-            label="Unscorable"
-            value={String(summary.unscorableCalls)}
-            warn={summary.unscorableCalls > 0}
-          />
-          <DenomChip
-            label="Hedged"
-            value={String(summary.hedgedCalls)}
-            warn={summary.hedgedCalls > 0}
-          />
-          <DenomChip
-            label="Spoof Ignored"
-            value={String(summary.spoofedDroppedCount)}
-          />
+          <DenomChip label="Unscorable" value={String(summary.unscorableCalls)} warn={summary.unscorableCalls > 0} />
+          <DenomChip label="Hedged" value={String(summary.hedgedCalls)} warn={summary.hedgedCalls > 0} />
+          <DenomChip label="Spoof Ignored" value={String(summary.spoofedDroppedCount)} />
         </View>
       </View>
 
@@ -362,12 +309,8 @@ const CallRowCard = memo(function CallRowCard({
   let statusColor: string = PALETTE.seeker
   if (call.status === 'closed') {
     const alpha = call.alphaVsSol
-    statusLabel =
-      alpha !== null
-        ? `${formatSignedPct(alpha)} vs SOL`
-        : formatSignedPct(call.directionalReturn)
-    statusColor =
-      call.beatSol === null ? PALETTE.secondary : call.beatSol ? PALETTE.up : PALETTE.down
+    statusLabel = alpha !== null ? `${formatSignedPct(alpha)} vs SOL` : formatSignedPct(call.directionalReturn)
+    statusColor = call.beatSol === null ? PALETTE.secondary : call.beatSol ? PALETTE.up : PALETTE.down
   } else if (call.status === 'dead_pool') {
     statusLabel = 'Dead Pool'
     statusColor = PALETTE.amber
@@ -441,10 +384,7 @@ function CallEvidenceContent({
       <View style={styles.evBlock}>
         <Text style={styles.evHeading}>OHLCV Candle Proof ({call.candleResolution})</Text>
         <EvRow label="Entry Candle Open" value={formatUsd(call.entryPrice)} />
-        <EvRow
-          label="Entry Timestamp"
-          value={call.entryTs ? new Date(call.entryTs * 1000).toUTCString() : '—'}
-        />
+        <EvRow label="Entry Timestamp" value={call.entryTs ? new Date(call.entryTs * 1000).toUTCString() : '—'} />
         <EvRow
           label={call.status === 'open' ? 'Live Mark Price' : 'Exit Candle Close'}
           value={formatUsd(call.status === 'open' ? call.livePrice : call.exitPrice)}
@@ -482,17 +422,13 @@ function CallEvidenceContent({
 
       <View style={styles.linkGroup}>
         <Pressable
-          onPress={() =>
-            void Linking.openURL(`https://explorer.solana.com/tx/${call.signature}?cluster=devnet`)
-          }
+          onPress={() => void Linking.openURL(`https://explorer.solana.com/tx/${call.signature}?cluster=devnet`)}
           style={styles.extBtn}
         >
           <Text style={styles.extBtnText}>View Commitment on Solana Explorer (Devnet)</Text>
         </Pressable>
         <Pressable
-          onPress={() =>
-            void Linking.openURL(`https://www.geckoterminal.com/solana/pools/${call.payload.pool}`)
-          }
+          onPress={() => void Linking.openURL(`https://www.geckoterminal.com/solana/pools/${call.payload.pool}`)}
           style={styles.extBtn}
         >
           <Text style={styles.extBtnText}>View Pool Candles on GeckoTerminal</Text>

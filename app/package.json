@@ -1,5 +1,5 @@
 {
-  "name": "app",
+  "name": "called-it-app",
   "scripts": {
     "android": "expo run:android",
     "android:build": "expo prebuild -p android",
@@ -15,8 +15,8 @@
     "start": "expo start",
     "web": "expo start --web"
   },
-  "displayName": "App example",
-  "description": "A Solana mobile app template with Expo, React Native, Solana Kit, Mobile Wallet Adapter actions, and Uniwind.",
+  "displayName": "Called It",
+  "description": "Prove market calls before you trade using Solana Mobile Wallet Adapter and CoinGecko Onchain data.",
   "usecase": "Mobile",
   "keywords": [
     "expo",
@@ -29,7 +29,7 @@
     "wallet-ui"
   ],
   "main": "./index.js",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "dependencies": {
     "@expo/metro-runtime": "~58.0.15",
     "@expo/vector-icons": "^15.0.2",

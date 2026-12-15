@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import bs58 from 'bs58';
@@ -6,7 +6,9 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { beforeEach, describe, expect, it } from 'vitest';
 import catchAllCg from '../api/cg/[...slug].js';
 import tokenHandler from '../api/cg/token.js';
-import { MEMO_PROGRAM_ID, encodeCallMemo } from '../src/core/index.js';
+import faucetHandler from '../api/faucet.js';
+import scoreHandler from '../api/score/[addr].js';
+import { MEMO_PROGRAM_ID, SOL_MINT, SOL_USDC_BENCHMARK_POOL, encodeCallMemo } from '../src/core/index.js';
 import { fetchSignerVerifiedHistory, parseJsonTxForCalls, selectCallCandidateSignatures } from '../src/history.js';
 import { clearRateBucketsForTest, enforceRateLimit } from '../src/http.js';
 
@@ -36,10 +38,16 @@ function mockRes() {
   return { res, state };
 }
 
-function mockReq(method: string, query: Record<string, string> = {}, ip = '10.0.0.1'): VercelRequest {
+function mockReq(
+  method: string,
+  query: Record<string, string> = {},
+  ip = '10.0.0.1',
+  body?: unknown
+): VercelRequest {
   return {
     method,
     query,
+    body,
     headers: { 'x-forwarded-for': ip },
     socket: { remoteAddress: ip },
   } as unknown as VercelRequest;
@@ -234,5 +242,164 @@ describe('proxy guards & tx parser', () => {
     expect(exactCore.length).toBeGreaterThanOrEqual(8);
     expect(hashMap(proxyDir, false)).toEqual(exactCore);
     expect(hashMap(appDir, false)).toEqual(metroCore);
+  });
+
+  it('faucet preserves 1 SOL sponsor reserve instead of draining sponsor below reserve', async () => {
+    const kp = generateKeyPairSync('ed25519');
+    const privSeed = kp.privateKey.export({ type: 'pkcs8', format: 'der' }).subarray(-32);
+    const pubBytes = kp.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32);
+    const sponsorAddr = bs58.encode(pubBytes);
+    const caller = 'G4RZ1nZYUX4DvwhAqHesRXx7LDSeH5943wJpYSmpFx4u';
+
+    const origSecret = process.env.DEVNET_SPONSOR_SECRET;
+    process.env.DEVNET_SPONSOR_SECRET = JSON.stringify([...privSeed, ...pubBytes]);
+    const origFetch = globalThis.fetch;
+
+    globalThis.fetch = (async (_url: unknown, init?: { body?: string }) => {
+      const parsed = JSON.parse(String(init?.body ?? '{}'));
+      const queriedAddr = parsed?.params?.[0];
+      const lamports = queriedAddr === sponsorAddr ? 500_000_000 : 0; // 0.5 SOL < 1 SOL reserve
+      return new Response(
+        JSON.stringify({ jsonrpc: '2.0', id: parsed.id ?? 1, result: { context: { slot: 1 }, value: lamports } }),
+        { status: 200 }
+      );
+    }) as typeof fetch;
+
+    try {
+      const { res, state } = mockRes();
+      await faucetHandler(mockReq('POST', {}, '10.0.0.2', { address: caller }), res);
+      expect(state.status).toBe(200);
+      expect(state.body).toEqual({
+        funded: false,
+        reason: 'Devnet faucet reserve temporarily unavailable; sponsored commits take priority.',
+      });
+    } finally {
+      globalThis.fetch = origFetch;
+      if (origSecret === undefined) delete process.env.DEVNET_SPONSOR_SECRET;
+      else process.env.DEVNET_SPONSOR_SECRET = origSecret;
+    }
+  });
+
+  it('scores 15m call alongside 3d-old call via before_timestamp and avoids dead_pool on transient CoinGecko errors', async () => {
+    const sponsor = '336sDT58GdtBr8sgP7T7CkPYvuGKqX2dAXd3YsudiAqj';
+    const caller = '2c43Cag8oYcLKdSDKde9dj632LpejDAXB6DF32z9Ef7P';
+    const bonkMint = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263';
+    const bonkPool = '5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9';
+    const jupMint = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN';
+    const failPool = '7Bqxw8DRkHJc1iGcxbXJFqH9NPtJABetRSFQJsPEYaJp';
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    const oldTs = nowSec - 3 * 86_400;
+    const recent15Ts = nowSec - 3_600;
+    const failTs = nowSec - 7_200;
+
+    const memoOld = encodeCallMemo({ mint: bonkMint, pool: bonkPool, direction: 'U', horizonSec: 86400 });
+    const memo15 = encodeCallMemo({ mint: bonkMint, pool: bonkPool, direction: 'U', horizonSec: 900 });
+    const memoFail = encodeCallMemo({ mint: jupMint, pool: failPool, direction: 'U', horizonSec: 900 });
+
+    const origCgKey = process.env.COINGECKO_API_KEY;
+    process.env.COINGECKO_API_KEY = 'test-cg-key';
+    const origFetch = globalThis.fetch;
+    const cgUrls: string[] = [];
+
+    globalThis.fetch = (async (input: unknown, init?: { body?: string }) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : String(input);
+      if (url.includes('pro-api.coingecko.com')) {
+        cgUrls.push(url);
+        if (url.includes(failPool)) {
+          return new Response(JSON.stringify({ error: 'rate limit' }), { status: 429 });
+        }
+        if (url.includes('/ohlcv/hour')) {
+          const candles = [
+            [oldTs, 1, 1.1, 0.9, 1.0, 100],
+            [oldTs + 86400 - 3600, 1.1, 1.2, 1.05, 1.15, 100],
+          ];
+          return new Response(JSON.stringify({ data: { attributes: { ohlcv_list: candles } } }), { status: 200 });
+        }
+        if (url.includes('/ohlcv/minute')) {
+          const candles = [
+            [recent15Ts, 2, 2.2, 1.9, 2.0, 100],
+            [recent15Ts + 900 - 60, 2.1, 2.3, 2.0, 2.2, 100],
+          ];
+          return new Response(JSON.stringify({ data: { attributes: { ohlcv_list: candles } } }), { status: 200 });
+        }
+        if (url.includes('/token_price/')) {
+          return new Response(JSON.stringify({ data: { attributes: { token_prices: {} } } }), { status: 200 });
+        }
+        if (url.includes('/tokens/multi/')) {
+          return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        }
+      }
+
+      const rpcBody = JSON.parse(String(init?.body ?? '{}'));
+      if (Array.isArray(rpcBody)) {
+        const makeTx = (sig: string, ts: number, memo: string) => ({
+          id: 1,
+          result: {
+            blockTime: ts,
+            meta: { err: null },
+            transaction: {
+              signatures: [sig],
+              message: {
+                accountKeys: [sponsor, caller, MEMO_PROGRAM_ID],
+                header: { numRequiredSignatures: 2 },
+                instructions: [{ programIdIndex: 2, accounts: [1], data: bs58.encode(Buffer.from(memo, 'utf8')) }],
+              },
+            },
+          },
+        });
+        const items = rpcBody.map((r: { id: number; params: [string] }) => {
+          const sig = r.params[0];
+          const base =
+            sig === 'sig-old'
+              ? makeTx(sig, oldTs, memoOld)
+              : sig === 'sig-15m'
+                ? makeTx(sig, recent15Ts, memo15)
+                : makeTx(sig, failTs, memoFail);
+          return { ...base, id: r.id };
+        });
+        return new Response(JSON.stringify(items), { status: 200 });
+      }
+
+      return new Response(
+        JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          result: [
+            { signature: 'sig-old', err: null, blockTime: oldTs, memo: `[${memoOld.length}] ${memoOld}` },
+            { signature: 'sig-15m', err: null, blockTime: recent15Ts, memo: `[${memo15.length}] ${memo15}` },
+            { signature: 'sig-fail', err: null, blockTime: failTs, memo: `[${memoFail.length}] ${memoFail}` },
+          ],
+        }),
+        { status: 200 }
+      );
+    }) as typeof fetch;
+
+    try {
+      const { res, state } = mockRes();
+      await scoreHandler(mockReq('GET', { addr: caller, mode: 'audit' }, '10.0.0.99'), res);
+      expect(state.status).toBe(200);
+      const body = state.body as {
+        summary: {
+          closedCalls: number;
+          deadPoolCalls: number;
+          unscorableCalls: number;
+          calls: Array<{ signature: string; status: string; candleResolution: string }>;
+        };
+      };
+      expect(body.summary.closedCalls).toBe(2);
+      expect(body.summary.deadPoolCalls).toBe(0);
+      expect(body.summary.unscorableCalls).toBe(1);
+      expect(body.summary.calls.find((c) => c.signature === 'sig-old')?.status).toBe('closed');
+      expect(body.summary.calls.find((c) => c.signature === 'sig-15m')?.status).toBe('closed');
+      expect(body.summary.calls.find((c) => c.signature === 'sig-fail')?.status).toBe('unscorable');
+      expect(cgUrls.some((u) => u.includes('/ohlcv/hour') && u.includes('before_timestamp='))).toBe(true);
+      expect(cgUrls.some((u) => u.includes('/ohlcv/minute') && u.includes('before_timestamp='))).toBe(true);
+      expect(cgUrls.some((u) => u.includes(SOL_USDC_BENCHMARK_POOL) && u.includes(SOL_MINT))).toBe(true);
+    } finally {
+      globalThis.fetch = origFetch;
+      if (origCgKey === undefined) delete process.env.COINGECKO_API_KEY;
+      else process.env.COINGECKO_API_KEY = origCgKey;
+    }
   });
 });

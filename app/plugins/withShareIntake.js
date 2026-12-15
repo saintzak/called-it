@@ -1,4 +1,4 @@
-const { withAndroidManifest, withMainActivity } = require('@expo/config-plugins');
+const { withAndroidManifest, withMainActivity } = require('@expo/config-plugins')
 
 /**
  * Adds Android ACTION_SEND (text/plain) Share Sheet intake to MainActivity
@@ -6,43 +6,40 @@ const { withAndroidManifest, withMainActivity } = require('@expo/config-plugins'
  */
 module.exports = function withShareIntake(config) {
   config = withAndroidManifest(config, (mod) => {
-    const app = mod.modResults.manifest.application?.[0];
-    if (!app?.activity) return mod;
+    const app = mod.modResults.manifest.application?.[0]
+    if (!app?.activity) return mod
 
-    const mainActivity = app.activity.find((a) => a.$?.['android:name'] === '.MainActivity');
-    if (!mainActivity) return mod;
+    const mainActivity = app.activity.find((a) => a.$?.['android:name'] === '.MainActivity')
+    if (!mainActivity) return mod
 
-    mainActivity['intent-filter'] = mainActivity['intent-filter'] || [];
+    mainActivity['intent-filter'] = mainActivity['intent-filter'] || []
     const hasSend = mainActivity['intent-filter'].some((f) =>
-      f.action?.some((act) => act.$?.['android:name'] === 'android.intent.action.SEND')
-    );
+      f.action?.some((act) => act.$?.['android:name'] === 'android.intent.action.SEND'),
+    )
 
     if (!hasSend) {
       mainActivity['intent-filter'].push({
         action: [{ $: { 'android:name': 'android.intent.action.SEND' } }],
         category: [{ $: { 'android:name': 'android.intent.category.DEFAULT' } }],
         data: [{ $: { 'android:mimeType': 'text/plain' } }],
-      });
+      })
     }
 
-    return mod;
-  });
+    return mod
+  })
 
   return withMainActivity(config, (mod) => {
-    let contents = mod.modResults.contents;
+    let contents = mod.modResults.contents
 
     if (!contents.includes('import android.content.Intent')) {
       contents = contents.replace(
         'import android.os.Bundle',
-        'import android.content.Intent\nimport android.net.Uri\nimport android.os.Bundle'
-      );
+        'import android.content.Intent\nimport android.net.Uri\nimport android.os.Bundle',
+      )
     }
 
     if (!contents.includes('handleShareIntent(')) {
-      contents = contents.replace(
-        '    super.onCreate(null)',
-        '    handleShareIntent(intent)\n    super.onCreate(null)'
-      );
+      contents = contents.replace('    super.onCreate(null)', '    handleShareIntent(intent)\n    super.onCreate(null)')
 
       const extraMethods = `
   override fun onNewIntent(intent: Intent) {
@@ -59,14 +56,11 @@ module.exports = function withShareIntake(config) {
       }
     }
   }
-`;
-      contents = contents.replace(
-        /\n\}\s*$/,
-        `\n${extraMethods}\n}`
-      );
+`
+      contents = contents.replace(/\n\}\s*$/, `\n${extraMethods}\n}`)
     }
 
-    mod.modResults.contents = contents;
-    return mod;
-  });
-};
+    mod.modResults.contents = contents
+    return mod
+  })
+}

@@ -8,23 +8,13 @@ import { useHasSeekerGenesisToken } from '@/features/wallet/data-access/use-has-
 import { formatError } from '@/features/wallet/util/format-error'
 import { PALETTE, shortAddr } from '@/theme'
 
-function ConnectedWalletPill({
-  address,
-  onPress,
-}: {
-  address: Address
-  onPress: () => void
-}) {
+function ConnectedWalletPill({ address, onPress }: { address: Address; onPress: () => void }) {
   const { data: skrDomain } = useGetPrimarySkrDomain(address)
   const { data: hasSgt } = useHasSeekerGenesisToken(address)
 
   return (
     <Pressable onPress={onPress} style={[styles.walletPill, styles.walletConnected]}>
-      <Ionicons
-        color={hasSgt ? PALETTE.seeker : PALETTE.up}
-        name={hasSgt ? 'shield-checkmark' : 'wallet'}
-        size={14}
-      />
+      <Ionicons color={hasSgt ? PALETTE.seeker : PALETTE.up} name={hasSgt ? 'shield-checkmark' : 'wallet'} size={14} />
       <Text style={styles.walletText}>{skrDomain || shortAddr(address.toString())}</Text>
     </Pressable>
   )
@@ -66,10 +56,7 @@ export function WalletHeader({
       {account ? (
         <ConnectedWalletPill address={account.address} onPress={() => void handlePress()} />
       ) : (
-        <Pressable
-          onPress={() => void handlePress()}
-          style={[styles.walletPill, styles.walletDisconnected]}
-        >
+        <Pressable onPress={() => void handlePress()} style={[styles.walletPill, styles.walletDisconnected]}>
           <Ionicons color={PALETTE.bg} name="flash" size={14} />
           <Text style={[styles.walletText, styles.walletTextDark]}>Connect Wallet</Text>
         </Pressable>

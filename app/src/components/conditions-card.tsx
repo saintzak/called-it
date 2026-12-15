@@ -6,16 +6,10 @@ import { AttributionFooter } from './attribution-footer'
 
 export function ConditionsCard({ card }: { card: TokenConditionsCard }) {
   const displaySymbol = card.symbol.trim().toUpperCase()
-  const showName =
-    Boolean(card.name.trim()) &&
-    card.name.trim().toLowerCase() !== displaySymbol.toLowerCase()
+  const showName = Boolean(card.name.trim()) && card.name.trim().toLowerCase() !== displaySymbol.toLowerCase()
 
   const mintStatus =
-    card.mintAuthority === 'yes'
-      ? 'Mint active ⚠'
-      : card.mintAuthority === 'no'
-        ? 'Mint renounced ✓'
-        : 'Mint —'
+    card.mintAuthority === 'yes' ? 'Mint active ⚠' : card.mintAuthority === 'no' ? 'Mint renounced ✓' : 'Mint —'
   const freezeStatus =
     card.freezeAuthority === 'yes'
       ? 'Freeze active ⚠'

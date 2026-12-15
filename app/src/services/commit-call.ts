@@ -11,12 +11,7 @@ import type { Account, useMobileWallet } from '@wallet-ui/react-native-kit'
 import type { SolanaClient } from '@/features/cluster/data-access/create-solana-client'
 import { executeWalletSignAndSendTransaction } from '@/features/wallet/util/execute-wallet-sign-and-send-transaction'
 import { formatError } from '@/features/wallet/util/format-error'
-import {
-  encodeCallMemo,
-  type CallDirection,
-  type CallHorizonSec,
-  type CallSnapshot,
-} from '@/core/index'
+import { encodeCallMemo, type CallDirection, type CallHorizonSec, type CallSnapshot } from '@/core/index'
 import { api } from './api'
 import { scheduleCallResolutionNotification } from './notifications'
 import { addPendingCall } from './storage'
@@ -69,8 +64,7 @@ export async function commitPredictionCall(params: {
     signature = String(sig)
   } catch (sponsorErr) {
     const errText = formatError(sponsorErr)
-    const userCancelled =
-      errText.toLowerCase().includes('cancel') || errText.toLowerCase().includes('declin')
+    const userCancelled = errText.toLowerCase().includes('cancel') || errText.toLowerCase().includes('declin')
     if (userCancelled) {
       throw sponsorErr
     }
@@ -80,9 +74,7 @@ export async function commitPredictionCall(params: {
       for (let attempt = 0; attempt < 3; attempt += 1) {
         if (attempt > 0) await new Promise((r) => setTimeout(r, 1000))
         try {
-          const stResp = await client.rpc
-            .getSignatureStatuses([pendingSponsoredSig as Signature])
-            .send()
+          const stResp = await client.rpc.getSignatureStatuses([pendingSponsoredSig as Signature]).send()
           const st = stResp.value?.[0]
           if (st && st.err === null) {
             signature = pendingSponsoredSig
@@ -110,9 +102,7 @@ export async function commitPredictionCall(params: {
         lowerErr.includes('502') ||
         lowerErr.includes('503')
       if (!canFallback) {
-        throw new Error(
-          "Couldn't record right now — network fee service busy. Try again in a minute."
-        )
+        throw new Error("Couldn't record right now — network fee service busy. Try again in a minute.")
       }
 
       // Path 2: Check user devnet SOL balance or top up via faucet, then self-send Memo v2
@@ -122,16 +112,12 @@ export async function commitPredictionCall(params: {
         try {
           const faucetRes = await api.requestFaucet(userPubkey)
           if (!faucetRes.funded) {
-            throw new Error(
-              "Couldn't record right now — network fee service busy. Try again in a minute."
-            )
+            throw new Error("Couldn't record right now — network fee service busy. Try again in a minute.")
           }
           mode = 'faucet-self'
           await new Promise((r) => setTimeout(r, 1500))
         } catch {
-          throw new Error(
-            "Couldn't record right now — network fee service busy. Try again in a minute."
-          )
+          throw new Error("Couldn't record right now — network fee service busy. Try again in a minute.")
         }
       } else {
         mode = 'self-funded'
@@ -143,7 +129,7 @@ export async function commitPredictionCall(params: {
         text: memo,
         getTransactionSigner: wallet.getTransactionSigner as (
           address: Address,
-          minContextSlot: bigint
+          minContextSlot: bigint,
         ) => TransactionSendingSigner,
       })
     }

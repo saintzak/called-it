@@ -1,10 +1,18 @@
-import * as Notifications from 'expo-notifications'
+import {
+  AndroidImportance,
+  SchedulableTriggerInputTypes,
+  getPermissionsAsync,
+  requestPermissionsAsync,
+  scheduleNotificationAsync,
+  setNotificationChannelAsync,
+  setNotificationHandler,
+} from 'expo-notifications'
 import { Platform } from 'react-native'
 import { formatHorizonLabel, type CallDirection, type CallHorizonSec } from '@/core/index'
 
 const CHANNEL_ID = 'called-it-resolutions'
 
-Notifications.setNotificationHandler({
+setNotificationHandler({
   handleNotification: async () => ({
     shouldPlaySound: true,
     shouldSetBadge: false,
@@ -16,16 +24,16 @@ Notifications.setNotificationHandler({
 export async function ensureNotificationSetup(): Promise<boolean> {
   try {
     if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+      await setNotificationChannelAsync(CHANNEL_ID, {
         name: 'Call Resolutions',
-        importance: Notifications.AndroidImportance.HIGH,
+        importance: AndroidImportance.HIGH,
         vibrationPattern: [0, 180, 100, 180],
         lightColor: '#10B981',
       })
     }
-    const existing = await Notifications.getPermissionsAsync()
+    const existing = await getPermissionsAsync()
     if (existing.status === 'granted') return true
-    const req = await Notifications.requestPermissionsAsync()
+    const req = await requestPermissionsAsync()
     return req.status === 'granted'
   } catch {
     return false
@@ -52,7 +60,7 @@ export async function scheduleCallResolutionNotification(params: {
   try {
     const arrow = params.direction === 'U' ? '↑ UP' : '↓ DOWN'
     const label = formatHorizonLabel(params.horizonSec)
-    const id = await Notifications.scheduleNotificationAsync({
+    const id = await scheduleNotificationAsync({
       content: {
         title: `${params.symbol} ${label} call resolved`,
         body: `Your ${arrow} call window finished. Tap to check CoinGecko OHLCV score vs SOL.`,
@@ -63,7 +71,7 @@ export async function scheduleCallResolutionNotification(params: {
         sound: 'default',
       },
       trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        type: SchedulableTriggerInputTypes.DATE,
         date: new Date(fireAtMs),
         channelId: CHANNEL_ID,
       },
