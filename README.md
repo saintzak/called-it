@@ -44,39 +44,36 @@ Once recorded on Solana Devnet, calls cannot be edited or deleted, and both the 
 
 ---
 
-## Mobile-First Capabilities
+## How CoinGecko API Is Used
 
-1. **Android Share Sheet & Clipboard Token Intake**: Share any GeckoTerminal, DexScreener, pump.fun, Birdeye, `solana:` link, or contract address directly into Called It from X, Telegram, or Chrome (`calledit:///?shareText=...` + hidden `/share` redirect).
-2. **5-Metric Conditions Snapshot Before Calling**: Surfaces price, liquidity, pool age, 24h buy/sell ratio (amber warning `< 0.8x`), top-10 holder concentration (amber warning `>= 60%`), and on-chain mint/freeze authority status before the caller commits.
-3. **Zero-Backdating Deterministic Scoring**: Entry price uses the open of the first CoinGecko OHLCV candle starting at or after the transaction `blockTime` (if no subsequent trade exists within bounds, falls back only to the last fully closed candle with `ts + periodSec <= blockTime`). Alpha vs SOL is evaluated as `sign * (tokenReturn - solReturn)` over identical `(resolution, entryTs, exitTs)` windows for `+1` (`UP`) and `-1` (`DOWN`).
-4. **0-SOL Verification & Sponsored Devnet Commits**: Judges and testers with 0 SOL can verify MWA 2.0 Connect, Sign-In With Solana (SIWS), and off-chain Message Signing in Trust & Info, and co-sign sponsor-funded Memo v2 transactions built server-side (verified via `getSignatureStatuses` before any fallback to prevent duplicate calls).
-5. **In-Person Camera QR & Seeker SGT Audit**: Generate a shareable Caller Profile QR (`calledit:///audit?addr=<wallet>`) with summary stats, scan any caller QR via `expo-camera`, or look up any `.skr` domain to verify mainnet Seeker Genesis Token ownership alongside devnet call history.
-6. **Scheduled Local Resolution Alerts**: Uses `expo-notifications` (`AndroidImportance.HIGH`) to schedule a local alert at `blockTime + horizonSec` that navigates straight to the Record tab when tapped.
+- **5-Metric Conditions Card Before Calling**: Every token pasted, quick-picked, or shared via Android Share Sheet fetches CoinGecko Pro Onchain token info, top liquidity pool, 24h buy/sell counts, top-10 holder percentage, and mint/freeze authority flags (`/api/cg/token` and `/api/cg/pool-to-token`).
+- **Zero-Backdating OHLCV Benchmark Scoring**: Each Devnet call (`UP` or `DOWN` over `15m`, `1h`, `4h`, `24h`, or `7d`) resolves deterministically against CoinGecko Onchain OHLCV candles (`/api/cg/ohlcv`) using the open of the first candle starting at or after transaction `blockTime` (falling back only to the last fully closed candle) and compares directional return against the SOL/USDC pool (`Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE`) over identical `(resolution, entryTs, exitTs)` timestamps.
+- **Zero Keys in APK + Required Attribution**: `COINGECKO_API_KEY` stays strictly server-side in Vercel environment variables (`https://called-it-api.vercel.app`) with route allowlisting and rate limiting. Every market surface visibly links to [CoinGecko](https://www.coingecko.com/en/api) (`Data provided by CoinGecko`) and [GeckoTerminal](https://www.geckoterminal.com) (`On-chain data by GeckoTerminal`).
 
----
+## How Solana Mobile Is Used
+
+- **Official Template + MWA 2.0 Flows**: Scaffolded from Solana Mobile's `expo-kit-wallet` template (`com.saintzak.calledit`). Supports one-tap MWA 2.0 wallet connect, 0-SOL Sign-In With Solana (SIWS), off-chain message signing, and Devnet `ci1` Memo v2 transaction co-signing (including optional fee-sponsored transactions built server-side).
+- **Android-Native Mobile Workflows**: Registers custom `ACTION_SEND` intent handling (`withShareIntake`) for one-tap token sharing from Chrome, X, or Telegram, detects copied token URLs/mints on clipboard, schedules `expo-notifications` (`AndroidImportance.HIGH`) alarms at `blockTime + horizonSec` deep-linking to Record, and provides an `expo-camera` QR reticle (`calledit:///audit?addr=...`) alongside a shareable Caller Profile QR.
+- **Seeker Identity & dApp Store Readiness**: Verifies Solana Mainnet Seeker Genesis Token (`SGT`) ownership and `.skr` domains (`/api/seeker/:addrOrDomain`) to anchor sybil-resistant caller records, with complete publishing metadata and assets in [`dapp-store/`](./dapp-store).
+
+## Installable APK & Provenance
+
+- **Build Provenance**: Brand-new project built from scratch for the Solana Mobile Long Tail track (no prior codebase reused).
+- **Android Build**: Universal signed release APK (`arm64-v8a` + `x86_64`, `minSdk 24`, `targetSdk 36`, `versionName 1.0.0`) compiled locally via `./gradlew assembleRelease` (GitHub Release APK link attached upon public repository release).
 
 ## Screenshots
 
-Captured on Android 16 (`seeker36`) with SystemUI demo mode enabled:
+Captured on Android 16 (`seeker36`) with Fake Wallet and SystemUI demo mode enabled:
 
-| Call Tab (BONK Micro-Price & Sticky CTA) | Android Share Sheet Intake (JUP) |
+| Call Tab (BONK 5-Metric Card) | Android Share Sheet Intake (JUP) |
 | :---: | :---: |
 | <img src="./docs/screenshots/01-call-bonk.png" width="320" alt="Call screen showing BONK conditions and sticky Record CTA" /> | <img src="./docs/screenshots/02-share-intake.png" width="320" alt="Jupiter conditions loaded via Android Share Sheet" /> |
 
-| Record Tab (Clean Empty CTA) | Caller Audit (Sign-Verified Check) |
+| Caller Profile QR & Stats | Trust & Info (0-SOL SIWS) |
 | :---: | :---: |
-| <img src="./docs/screenshots/03-record.png" width="320" alt="Record screen prompt" /> | <img src="./docs/screenshots/04-audit.png" width="320" alt="Audit caller lookup and signer-verified check" /> |
+| <img src="./docs/screenshots/05-audit-qr.png" width="320" alt="Shareable Caller Profile QR and stats" /> | <img src="./docs/screenshots/07-info-siws.png" width="320" alt="0-SOL SIWS verification and proxy health" /> |
 
-| Caller Profile QR & Stats | Camera QR Reticle | Trust & Info (0-SOL SIWS) |
-| :---: | :---: | :---: |
-| <img src="./docs/screenshots/05-audit-qr.png" width="240" alt="Shareable Caller Profile QR and stats" /> | <img src="./docs/screenshots/06-camera-scanner.png" width="240" alt="Camera QR viewfinder overlay" /> | <img src="./docs/screenshots/07-info-siws.png" width="240" alt="0-SOL SIWS verification and proxy health" /> |
-
----
-
-## CoinGecko Attribution & API Key Security
-
-- **Zero Secrets in APK or Source**: `COINGECKO_API_KEY` exists solely in server environment variables on Vercel (`called-it-api.vercel.app`) and local git-ignored `.env` files. All `/api/cg/*` endpoints enforce strict path/mint validation, caching, and rate limits. Release APKs are scanned post-build for key bytes and header strings.
-- **Required Attribution**: Market metrics, token metadata, pool liquidity/age, holder ratios, and OHLCV candle series link visibly in-app to [CoinGecko](https://www.coingecko.com/en/api) (`Data provided by CoinGecko`) and [GeckoTerminal](https://www.geckoterminal.com) (`On-chain data by GeckoTerminal`).
+Additional dApp Store captures (`03-record.png`, `04-audit.png`, `06-camera-scanner.png`) live under [`docs/screenshots/`](./docs/screenshots).
 
 ---
 
