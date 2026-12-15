@@ -225,7 +225,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         asOf: new Date().toISOString(),
         attribution: ATTRIBUTION,
       },
-      'public, s-maxage=15, stale-while-revalidate=90'
+      history.partial ? 'no-store' : 'public, s-maxage=30, stale-while-revalidate=120'
     );
   } catch (err) {
     sendJson(res, 502, {

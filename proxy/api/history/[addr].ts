@@ -32,7 +32,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         partial: history.partial,
         fetchedAt: new Date().toISOString(),
       },
-      'public, s-maxage=15, stale-while-revalidate=60'
+      history.partial ? 'no-store' : 'public, s-maxage=15, stale-while-revalidate=60'
     );
   } catch (err) {
     sendJson(res, 502, {

@@ -9,8 +9,9 @@ import tokenHandler from '../api/cg/token.js';
 import faucetHandler from '../api/faucet.js';
 import scoreHandler from '../api/score/[addr].js';
 import { MEMO_PROGRAM_ID, SOL_MINT, SOL_USDC_BENCHMARK_POOL, encodeCallMemo } from '../src/core/index.js';
-import { fetchSignerVerifiedHistory, parseJsonTxForCalls, selectCallCandidateSignatures } from '../src/history.js';
+import { clearTxCacheForTest, fetchSignerVerifiedHistory, parseJsonTxForCalls, selectCallCandidateSignatures } from '../src/history.js';
 import { clearRateBucketsForTest, enforceRateLimit } from '../src/http.js';
+import { clearRpcCooldownsForTest } from '../src/solana.js';
 
 function mockRes() {
   const state: { status: number; headers: Record<string, string>; body: unknown } = {
@@ -56,6 +57,8 @@ function mockReq(
 describe('proxy guards & tx parser', () => {
   beforeEach(() => {
     clearRateBucketsForTest();
+    clearTxCacheForTest();
+    clearRpcCooldownsForTest();
   });
 
   it('rejects non-allowlisted cg routes with 404', async () => {
@@ -400,6 +403,75 @@ describe('proxy guards & tx parser', () => {
       globalThis.fetch = origFetch;
       if (origCgKey === undefined) delete process.env.COINGECKO_API_KEY;
       else process.env.COINGECKO_API_KEY = origCgKey;
+    }
+  });
+
+  it('falls back to single getTransaction on batch 429 and serves subsequent calls from immutable TX cache', async () => {
+    const sponsor = '336sDT58GdtBr8sgP7T7CkPYvuGKqX2dAXd3YsudiAqj';
+    const caller = '3DkGM9WhxbApVGZSD6PxKipma7DrTxFrpie1rptpA3YK';
+    const bonkMint = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263';
+    const bonkPool = '5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9';
+    const memo = encodeCallMemo({ mint: bonkMint, pool: bonkPool, direction: 'U', horizonSec: 900 });
+    const memoB58 = bs58.encode(Buffer.from(memo, 'utf8'));
+
+    let singleTxCalls = 0;
+    const origFetch = globalThis.fetch;
+    const origRpc = process.env.SOLANA_DEVNET_RPC_URL;
+    process.env.SOLANA_DEVNET_RPC_URL = 'https://api.devnet.solana.com';
+
+    globalThis.fetch = (async (_url: unknown, init?: { body?: string }) => {
+      const parsed = JSON.parse(String(init?.body ?? '{}'));
+      if (Array.isArray(parsed)) {
+        return new Response(JSON.stringify({ error: 'batch unsupported' }), { status: 400 });
+      }
+      if (parsed.method === 'getSignaturesForAddress') {
+        return new Response(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            result: [{ signature: 'sigCached1', err: null, blockTime: 1700000000, memo: `[${memo.length}] ${memo}` }],
+          }),
+          { status: 200 }
+        );
+      }
+      if (parsed.method === 'getTransaction') {
+        singleTxCalls += 1;
+        return new Response(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            result: {
+              blockTime: 1700000000,
+              meta: { err: null },
+              transaction: {
+                signatures: ['sigCached1'],
+                message: {
+                  accountKeys: [sponsor, caller, MEMO_PROGRAM_ID],
+                  header: { numRequiredSignatures: 2 },
+                  instructions: [{ programIdIndex: 2, accounts: [1], data: memoB58 }],
+                },
+              },
+            },
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response('{}', { status: 404 });
+    }) as typeof fetch;
+
+    try {
+      const first = await fetchSignerVerifiedHistory(caller);
+      expect(first.partial).toBe(false);
+      expect(first.calls.map((c) => c.signature)).toEqual(['sigCached1']);
+      expect(singleTxCalls).toBe(1);
+
+      const second = await fetchSignerVerifiedHistory(caller);
+      expect(second.calls.map((c) => c.signature)).toEqual(['sigCached1']);
+      expect(singleTxCalls).toBe(1);
+    } finally {
+      globalThis.fetch = origFetch;
+      if (origRpc === undefined) delete process.env.SOLANA_DEVNET_RPC_URL;
+      else process.env.SOLANA_DEVNET_RPC_URL = origRpc;
     }
   });
 });

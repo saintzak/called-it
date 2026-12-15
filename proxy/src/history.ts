@@ -99,10 +99,82 @@ interface BatchTxItem {
   error?: { code?: number; message?: string };
 }
 
+interface SingleTxResp {
+  result?: JsonRpcTxPayload | null;
+  error?: { code?: number; message?: string };
+}
+
+const TX_CACHE_LIMIT = 2000;
+const txRecordCache = new Map<string, OnchainTxRecord>();
+let batchCooldownUntil = 0;
+
+export function clearTxCacheForTest(): void {
+  txRecordCache.clear();
+  batchCooldownUntil = 0;
+}
+
+function cacheTxRecord(record: OnchainTxRecord): void {
+  if (txRecordCache.size >= TX_CACHE_LIMIT && !txRecordCache.has(record.signature)) {
+    const firstKey = txRecordCache.keys().next().value;
+    if (firstKey) txRecordCache.delete(firstKey);
+  }
+  txRecordCache.set(record.signature, record);
+}
+
+async function fetchSingleTxFallback(sigs: string[]): Promise<{
+  records: OnchainTxRecord[];
+  failedSigs: string[];
+}> {
+  const records: OnchainTxRecord[] = [];
+  const failedSigs: string[] = [];
+  let cursor = 0;
+  const workerCount = Math.min(2, sigs.length);
+
+  async function worker(workerIdx: number): Promise<void> {
+    if (workerIdx > 0) {
+      await new Promise((r) => setTimeout(r, workerIdx * 250));
+    }
+    while (cursor < sigs.length) {
+      const idx = cursor;
+      cursor += 1;
+      const sig = sigs[idx]!;
+      try {
+        const resp = await devnetJsonRpc<SingleTxResp>(
+          {
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'getTransaction',
+            params: [sig, { encoding: 'json', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }],
+          },
+          { maxAttempts: 2, backoffMs: [1500] }
+        );
+        if (resp.error || !resp.result) {
+          failedSigs.push(sig);
+          continue;
+        }
+        const parsed = parseJsonTxForCalls(resp.result);
+        if (parsed) {
+          cacheTxRecord(parsed);
+          records.push(parsed);
+        }
+      } catch {
+        failedSigs.push(sig);
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: workerCount }, (_, idx) => worker(idx)));
+  return { records, failedSigs };
+}
+
 async function fetchTxBatch(sigs: string[]): Promise<{
   records: OnchainTxRecord[];
   failedSigs: string[];
 }> {
+  if (Date.now() < batchCooldownUntil) {
+    return fetchSingleTxFallback(sigs);
+  }
+
   const payload = sigs.map((sig, idx) => ({
     jsonrpc: '2.0',
     id: idx + 1,
@@ -110,31 +182,47 @@ async function fetchTxBatch(sigs: string[]): Promise<{
     params: [sig, { encoding: 'json', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }],
   }));
 
-  const responses = await devnetJsonRpc<BatchTxItem[] | { error?: { message?: string } }>(payload);
-  if (!Array.isArray(responses)) {
+  try {
+    const responses = await devnetJsonRpc<BatchTxItem[] | { error?: { message?: string } }>(
+      payload,
+      { maxAttempts: 2, backoffMs: [3500] }
+    );
+    if (!Array.isArray(responses)) {
+      batchCooldownUntil = Date.now() + 60_000;
+      return fetchSingleTxFallback(sigs);
+    }
+
+    const byId = new Map<number, BatchTxItem>();
+    for (const item of responses) {
+      if (typeof item?.id === 'number') {
+        byId.set(item.id, item);
+      }
+    }
+
+    const records: OnchainTxRecord[] = [];
+    const failedSigs: string[] = [];
+    sigs.forEach((sig, idx) => {
+      const item = byId.get(idx + 1) ?? responses[idx];
+      if (!item || item.error || !item.result) {
+        failedSigs.push(sig);
+        return;
+      }
+      const parsed = parseJsonTxForCalls(item.result);
+      if (parsed) {
+        cacheTxRecord(parsed);
+        records.push(parsed);
+      }
+    });
+
+    return { records, failedSigs };
+  } catch (err) {
+    const msg = String(err);
+    if (msg.includes('400') || msg.includes('403')) {
+      batchCooldownUntil = Date.now() + 60_000;
+      return fetchSingleTxFallback(sigs);
+    }
     return { records: [], failedSigs: sigs };
   }
-
-  const byId = new Map<number, BatchTxItem>();
-  for (const item of responses) {
-    if (typeof item?.id === 'number') {
-      byId.set(item.id, item);
-    }
-  }
-
-  const records: OnchainTxRecord[] = [];
-  const failedSigs: string[] = [];
-  sigs.forEach((sig, idx) => {
-    const item = byId.get(idx + 1) ?? responses[idx];
-    if (!item || item.error || !item.result) {
-      failedSigs.push(sig);
-      return;
-    }
-    const parsed = parseJsonTxForCalls(item.result);
-    if (parsed) records.push(parsed);
-  });
-
-  return { records, failedSigs };
 }
 
 export async function fetchSignerVerifiedHistory(
@@ -196,26 +284,43 @@ export async function fetchSignerVerifiedHistory(
   }
 
   const records: OnchainTxRecord[] = [];
+  const uncachedSigs: string[] = [];
+  for (const sig of candidateSigs) {
+    const cached = txRecordCache.get(sig);
+    if (cached) {
+      records.push(cached);
+    } else {
+      uncachedSigs.push(sig);
+    }
+  }
+
   let partial = false;
   const batchSize = 8;
 
-  for (let i = 0; i < candidateSigs.length; i += batchSize) {
-    const chunk = candidateSigs.slice(i, i + batchSize);
+  for (let i = 0; i < uncachedSigs.length; i += batchSize) {
+    const chunk = uncachedSigs.slice(i, i + batchSize);
     const firstPass = await fetchTxBatch(chunk);
     records.push(...firstPass.records);
 
     if (firstPass.failedSigs.length > 0) {
-      await new Promise((r) => setTimeout(r, 350));
-      const retryPass = await fetchTxBatch(firstPass.failedSigs);
+      await new Promise((r) => setTimeout(r, firstPass.failedSigs.length > 2 ? 5500 : 1200));
+      const retryPass =
+        Date.now() < batchCooldownUntil
+          ? await fetchSingleTxFallback(firstPass.failedSigs)
+          : await fetchTxBatch(firstPass.failedSigs);
       records.push(...retryPass.records);
       if (retryPass.failedSigs.length > 0) {
         partial = true;
       }
     }
 
-    if (i + batchSize < candidateSigs.length) {
-      await new Promise((r) => setTimeout(r, 120));
+    if (i + batchSize < uncachedSigs.length) {
+      await new Promise((r) => setTimeout(r, 6500));
     }
+  }
+
+  if (uncachedSigs.length > 0 && records.length === 0) {
+    throw new Error('Devnet RPC failed to fetch caller call transactions');
   }
 
   const base = filterSignerVerifiedCalls(records, walletAddress);

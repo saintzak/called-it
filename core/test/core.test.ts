@@ -461,4 +461,48 @@ describe('signer verification, scoring, hedges & Wilson CI', () => {
       expect(s.solReturn).not.toBeNull();
     }
   });
+
+  it('aligns sparse altcoin candle boundaries against dense SOL benchmark candles', () => {
+    const memo = encodeCallMemo({ mint: BONK_MINT, pool: BONK_POOL, direction: 'U', horizonSec: 900 });
+    const blockTime = 10_000;
+    const verified = filterSignerVerifiedCalls(
+      [{ signature: 'sig-sparse', blockTime, err: null, signers: [CALLER_WALLET], memos: [memo] }],
+      CALLER_WALLET
+    );
+    // Altcoin trades sparsely: first candle opens at blockTime+120 (10120), last closed ends at 10720 (blockTime+720)
+    const tokenCandles: OhlcvTuple[] = [
+      [10120, 1.0, 1.1, 0.98, 1.05, 50],
+      [10720, 1.08, 1.12, 1.07, 1.1, 60],
+    ];
+    // SOL trades every minute (10020..10840): aligned benchmark should use SOL [10120 open=100] -> [10720 close=102] (+2%)
+    const solCandles: OhlcvTuple[] = [
+      [10020, 99, 100, 98, 99.5, 500],
+      [10120, 100, 101, 99, 100.5, 500],
+      [10720, 101.5, 102.5, 101, 102, 500],
+      [10840, 103, 104, 102, 103.5, 500],
+    ];
+
+    const summary = scorePortfolio({
+      wallet: CALLER_WALLET,
+      calls: verified.calls,
+      spoofedDroppedCount: 0,
+      candlesByPool: { [BONK_POOL]: { resolution: '1m', tuples: tokenCandles } },
+      solBundle: { resolution: '1m', tuples: solCandles },
+      livePricesByMint: {},
+      nowSec: 12_000,
+    });
+
+    const scored = summary.calls[0]!;
+    expect(scored.status).toBe('closed');
+    expect(scored.entryTs).toBe(10120);
+    expect(scored.exitTs).toBe(10720);
+    expect(scored.solEntryTs).toBe(10120);
+    expect(scored.solExitTs).toBe(10720);
+    expect(scored.tokenReturn).toBeCloseTo(0.1, 6);
+    expect(scored.solReturn).toBeCloseTo(0.02, 6);
+    expect(scored.alphaVsSol).toBeCloseTo(0.08, 6);
+    expect(scored.beatSol).toBe(true);
+    expect(summary.wilsonVsSol.n).toBe(1);
+    expect(summary.beatSolCount).toBe(1);
+  });
 });

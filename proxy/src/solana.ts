@@ -6,8 +6,17 @@ const DEFAULT_MAINNET_RPC = 'https://api.mainnet-beta.solana.com';
 
 let cachedSponsorPromise: Promise<KeyPairSigner> | null = null;
 
+export function getDevnetRpcUrls(): string[] {
+  const candidates = [
+    process.env.SOLANA_DEVNET_RPC_URL?.trim(),
+    process.env.SOLANA_DEVNET_FALLBACK_RPC_URL?.trim(),
+    DEFAULT_DEVNET_RPC,
+  ].filter((u): u is string => Boolean(u && u.length > 0));
+  return Array.from(new Set(candidates));
+}
+
 export function getDevnetRpcUrl(): string {
-  return process.env.SOLANA_DEVNET_RPC_URL?.trim() || DEFAULT_DEVNET_RPC;
+  return getDevnetRpcUrls()[0] ?? DEFAULT_DEVNET_RPC;
 }
 
 export function getMainnetRpcUrl(): string {
@@ -39,32 +48,86 @@ export function getSponsorSigner(): Promise<KeyPairSigner> {
   return cachedSponsorPromise;
 }
 
-const RPC_BACKOFF_MS = [350, 900, 1800];
+const RPC_BACKOFF_MS = [300, 750, 1500];
+const urlCooldownUntil = new Map<string, number>();
 
-export async function devnetJsonRpc<T>(body: unknown): Promise<T> {
-  const url = getDevnetRpcUrl();
-  const payload = JSON.stringify(body);
+export function clearRpcCooldownsForTest(): void {
+  urlCooldownUntil.clear();
+}
 
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const resp = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: payload,
-    });
+function parseRetryAfterMs(headerVal: string | null, fallbackMs: number): number {
+  if (!headerVal) return fallbackMs;
+  const sec = Number(headerVal);
+  if (Number.isFinite(sec) && sec > 0) {
+    return Math.max(fallbackMs, Math.min(8000, Math.ceil(sec * 1000)));
+  }
+  return fallbackMs;
+}
 
-    if (resp.ok) {
-      return (await resp.json()) as T;
+export interface RpcRetryOpts {
+  maxAttempts?: number;
+  backoffMs?: number[];
+}
+
+export async function devnetJsonRpc<T>(body: unknown, opts?: RpcRetryOpts): Promise<T> {
+  const isBatch = Array.isArray(body);
+  const now = Date.now();
+  const allUrls = getDevnetRpcUrls();
+  const readyUrls = allUrls.filter((u) => now >= (urlCooldownUntil.get(u) ?? 0));
+  const cooledUrls = allUrls.filter((u) => now < (urlCooldownUntil.get(u) ?? 0));
+  const urls = [...readyUrls, ...cooledUrls];
+
+  const maxAttempts = opts?.maxAttempts ?? 3;
+  const backoffMs = opts?.backoffMs ?? RPC_BACKOFF_MS;
+  let lastStatus = 502;
+  let lastErr: Error | null = null;
+
+  for (const url of urls) {
+    const payload = JSON.stringify(body);
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      try {
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+        });
+
+        if (resp.ok) {
+          return (await resp.json()) as T;
+        }
+
+        lastStatus = resp.status;
+        if (resp.status === 400 || resp.status === 403) {
+          break;
+        }
+        if ((resp.status === 429 || resp.status === 503) && attempt + 1 < maxAttempts) {
+          const fallbackWait = backoffMs[Math.min(attempt, backoffMs.length - 1)] ?? 1500;
+          const waitMs = parseRetryAfterMs(resp.headers.get('retry-after'), fallbackWait);
+          await new Promise((r) => setTimeout(r, waitMs));
+          continue;
+        }
+        if (!isBatch && (resp.status === 429 || resp.status === 503)) {
+          urlCooldownUntil.set(url, Date.now() + 15_000);
+        }
+        break;
+      } catch (err) {
+        lastErr = err instanceof Error ? err : new Error(String(err));
+        if (attempt + 1 < maxAttempts) {
+          const waitMs = backoffMs[Math.min(attempt, backoffMs.length - 1)] ?? 1500;
+          await new Promise((r) => setTimeout(r, waitMs));
+          continue;
+        }
+        if (!isBatch) {
+          urlCooldownUntil.set(url, Date.now() + 15_000);
+        }
+      }
     }
-
-    if ((resp.status === 429 || resp.status === 503) && attempt < 2) {
-      await new Promise((r) => setTimeout(r, RPC_BACKOFF_MS[attempt]));
-      continue;
-    }
-
-    throw new Error(`Devnet RPC HTTP ${resp.status}`);
   }
 
-  throw new Error('Devnet RPC HTTP 429');
+  if (lastErr && lastStatus === 502) {
+    throw lastErr;
+  }
+  throw new Error(`Devnet RPC HTTP ${lastStatus}`);
 }
 
 const dailyCounts = new Map<string, number>();

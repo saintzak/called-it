@@ -69,11 +69,11 @@ Captured on Android 16 (`seeker36`) with Fake Wallet and SystemUI demo mode enab
 | :---: | :---: |
 | <img src="./docs/screenshots/01-call-bonk.png" width="320" alt="Call screen showing BONK conditions and sticky Record CTA" /> | <img src="./docs/screenshots/02-share-intake.png" width="320" alt="Jupiter conditions loaded via Android Share Sheet" /> |
 
-| Caller Profile QR & Stats | Trust & Info (0-SOL SIWS) |
+| Verified Record & Wilson 95% CI | Trust & Info (0-SOL SIWS) |
 | :---: | :---: |
-| <img src="./docs/screenshots/05-audit-qr.png" width="320" alt="Shareable Caller Profile QR and stats" /> | <img src="./docs/screenshots/07-info-siws.png" width="320" alt="0-SOL SIWS verification and proxy health" /> |
+| <img src="./docs/screenshots/03-record.png" width="320" alt="Verified devnet scoreboard showing 6/10 calls beating SOL with Wilson 95% confidence interval" /> | <img src="./docs/screenshots/07-info-siws.png" width="320" alt="0-SOL SIWS verification and proxy health" /> |
 
-Additional dApp Store captures (`03-record.png`, `04-audit.png`, `06-camera-scanner.png`) live under [`docs/screenshots/`](./docs/screenshots).
+Additional verified captures (`03b-evidence-modal.png`, `04-audit.png`, `05-audit-qr.png`, `06-camera-scanner.png`) live under [`docs/screenshots/`](./docs/screenshots).
 
 ---
 
@@ -90,12 +90,12 @@ Additional dApp Store captures (`03-record.png`, `04-audit.png`, `06-camera-scan
 ### 1. Run Core & Proxy Typechecks and Unit Tests
 
 ```bash
-# Sync shared core modules, typecheck, and run core Vitest suite (13 tests)
+# Sync shared core modules, typecheck, and run core Vitest suite (14 tests)
 cd core
 npm run typecheck
 npm test
 
-# Sync core into proxy, verify SHA-256 parity + pagination/security tests (9 tests)
+# Sync core into proxy, verify SHA-256 parity + pagination/security tests (10 tests)
 cd ../proxy
 npm run typecheck
 npm test

@@ -135,6 +135,50 @@ function directionalReturn(rawReturn: number, dir: 'U' | 'D'): number {
   return dir === 'U' ? rawReturn : -rawReturn;
 }
 
+function alignBenchmarkWindow(
+  solCandles: readonly NormalizedCandle[],
+  entryTs: number,
+  exitTs: number,
+  periodSec: number,
+  nowSec: number
+): { entryPrice: number; exitPrice: number; entryTs: number; exitTs: number } | null {
+  let solEntry = solCandles.find((c) => c.ts === entryTs);
+  if (!solEntry) {
+    const entryCandidates = solCandles
+      .filter((c) => Math.abs(c.ts - entryTs) <= periodSec)
+      .sort((a, b) => {
+        const diff = Math.abs(a.ts - entryTs) - Math.abs(b.ts - entryTs);
+        if (diff !== 0) return diff;
+        return (b.ts >= entryTs ? 1 : 0) - (a.ts >= entryTs ? 1 : 0);
+      });
+    solEntry = entryCandidates[0];
+  }
+
+  const closedSol = solCandles.filter((c) => c.ts + periodSec <= nowSec);
+  let solExit = closedSol.find((c) => c.ts === exitTs);
+  if (!solExit) {
+    const exitCandidates = closedSol
+      .filter((c) => Math.abs(c.ts - exitTs) <= periodSec)
+      .sort((a, b) => {
+        const diff = Math.abs(a.ts - exitTs) - Math.abs(b.ts - exitTs);
+        if (diff !== 0) return diff;
+        return (b.ts <= exitTs ? 1 : 0) - (a.ts <= exitTs ? 1 : 0);
+      });
+    solExit = exitCandidates[0];
+  }
+
+  if (!solEntry || !solExit || solEntry.open <= 0 || solExit.close <= 0 || solEntry.ts > solExit.ts) {
+    return null;
+  }
+
+  return {
+    entryPrice: solEntry.open,
+    exitPrice: solExit.close,
+    entryTs: solEntry.ts,
+    exitTs: solExit.ts,
+  };
+}
+
 export function scoreCall(params: {
   call: VerifiedCallRecord;
   tokenBundle: CandleSeriesBundle | undefined;
@@ -190,13 +234,6 @@ export function scoreCall(params: {
   }
 
   const entryPrice = win.entryPrice!;
-  const solWin = selectCandleWindow({
-    candles: solCandles,
-    resolution: solResolution,
-    blockTime,
-    horizonSec: payload.horizonSec,
-    nowSec,
-  });
 
   if (win.status === 'open') {
     const rawMtm =
@@ -251,19 +288,20 @@ export function scoreCall(params: {
   let alphaVsSol: number | null = null;
   let beatSol: boolean | null = null;
   if (
-    solWin.status === 'closed' &&
-    solWin.entryPrice &&
-    solWin.exitPrice &&
-    solWin.candleResolution === win.candleResolution &&
-    solWin.entryTs === win.entryTs &&
-    solWin.exitTs === win.exitTs
+    win.entryTs !== null &&
+    win.exitTs !== null &&
+    solResolution === win.candleResolution
   ) {
-    solRet = (solWin.exitPrice - solWin.entryPrice) / solWin.entryPrice;
-    solEntryTs = solWin.entryTs;
-    solExitTs = solWin.exitTs;
-    const sign = payload.direction === 'U' ? 1 : -1;
-    alphaVsSol = sign * (rawRet - solRet);
-    beatSol = alphaVsSol > 0;
+    const periodSec = win.candleResolution === '1m' ? 60 : 3600;
+    const aligned = alignBenchmarkWindow(solCandles, win.entryTs, win.exitTs, periodSec, nowSec);
+    if (aligned) {
+      solRet = (aligned.exitPrice - aligned.entryPrice) / aligned.entryPrice;
+      solEntryTs = aligned.entryTs;
+      solExitTs = aligned.exitTs;
+      const sign = payload.direction === 'U' ? 1 : -1;
+      alphaVsSol = sign * (rawRet - solRet);
+      beatSol = alphaVsSol > 0;
+    }
   }
 
   const bestReturn =
