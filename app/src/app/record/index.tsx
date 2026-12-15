@@ -4,12 +4,13 @@ import { useFocusEffect, useRouter } from 'expo-router'
 import React, { useCallback, useEffect } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { IconArrowRight, IconQrScan } from '@/components/receipt'
 import { ScoreBoard } from '@/components/score-board'
 import { WalletHeader } from '@/components/wallet-header'
 import { formatError } from '@/features/wallet/util/format-error'
 import { api } from '@/services/api'
 import { getPendingCalls, removeConfirmedPendingCalls } from '@/services/storage'
-import { PALETTE } from '@/theme'
+import { PALETTE, TYPE } from '@/theme'
 
 export default function RecordScreen() {
   const router = useRouter()
@@ -52,20 +53,23 @@ export default function RecordScreen() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
       <ScrollView contentContainerStyle={styles.scroll}>
-        <WalletHeader subtitle="Your signer-verified record vs SOL" title="Your Record" />
+        <WalletHeader title="Record" />
 
         {!walletAddr ? (
-          <View style={styles.connectCard}>
-            <Text style={styles.connectTitle}>Should you put real money on your gut?</Text>
+          <View style={styles.emptyHero}>
+            <Text style={styles.eyebrow}>SIGNER-VERIFIED RECORD · DEVNET</Text>
+            <Text style={styles.connectTitle}>Should you trust your gut?</Text>
             <Text style={styles.connectBody}>
               Connect your Solana wallet (0 SOL needed) to audit every call you signed on-chain, scored against
               CoinGecko OHLCV candles and a SOL benchmark.
             </Text>
             <Pressable onPress={() => void connect().catch(() => {})} style={styles.connectBtn}>
               <Text style={styles.connectBtnText}>Connect Wallet (0 SOL)</Text>
+              <IconArrowRight color={PALETTE.pillActiveText} size={15} />
             </Pressable>
             <Pressable onPress={() => router.push('/audit')} style={styles.altBtn}>
-              <Text style={styles.altBtnText}>Or Scan Any Caller in Audit ›</Text>
+              <IconQrScan color={PALETTE.text} size={15} />
+              <Text style={styles.altBtnText}>Scan Any Caller in Audit</Text>
             </Pressable>
           </View>
         ) : (
@@ -87,32 +91,56 @@ export default function RecordScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: PALETTE.bg },
-  scroll: { padding: 16, paddingBottom: 32, gap: 14 },
-  connectCard: {
-    backgroundColor: PALETTE.surface,
-    borderColor: PALETTE.border,
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 18,
+  safe: {
+    flex: 1,
+    backgroundColor: PALETTE.bg,
+  },
+  scroll: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 28,
     gap: 12,
   },
-  connectTitle: { color: PALETTE.text, fontSize: 17, fontWeight: '800' },
-  connectBody: { color: PALETTE.secondary, fontSize: 13, lineHeight: 19 },
+  emptyHero: {
+    paddingTop: 8,
+    gap: 12,
+  },
+  eyebrow: {
+    ...TYPE.sectionHeader,
+  },
+  connectTitle: {
+    ...TYPE.screenTitle,
+    fontSize: 24,
+    lineHeight: 30,
+  },
+  connectBody: {
+    ...TYPE.body,
+  },
   connectBtn: {
-    backgroundColor: PALETTE.accent,
-    borderRadius: 12,
-    paddingVertical: 13,
+    marginTop: 6,
+    minHeight: 50,
+    backgroundColor: PALETTE.pillActiveBg,
+    borderRadius: 14,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
-  connectBtnText: { color: PALETTE.bg, fontSize: 14, fontWeight: '900' },
+  connectBtnText: {
+    ...TYPE.button,
+  },
   altBtn: {
+    minHeight: 48,
     backgroundColor: PALETTE.surfaceElevated,
-    borderColor: PALETTE.borderStrong,
+    borderColor: PALETTE.hairline,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingVertical: 11,
+    borderRadius: 14,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
-  altBtnText: { color: PALETTE.accent, fontSize: 13, fontWeight: '700' },
+  altBtnText: {
+    ...TYPE.buttonCompact,
+  },
 })

@@ -58,7 +58,7 @@ export async function scheduleCallResolutionNotification(params: {
   }
 
   try {
-    const arrow = params.direction === 'U' ? '↑ UP' : '↓ DOWN'
+    const arrow = params.direction === 'U' ? 'UP' : 'DOWN'
     const label = formatHorizonLabel(params.horizonSec)
     const id = await scheduleNotificationAsync({
       content: {

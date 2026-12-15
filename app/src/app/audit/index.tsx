@@ -1,20 +1,20 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { useQuery } from '@tanstack/react-query'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
-import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera'
+import { useCameraPermissions } from 'expo-camera'
 import * as Clipboard from 'expo-clipboard'
 import { useLocalSearchParams } from 'expo-router'
-import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Keyboard, Linking, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native'
+import React, { useEffect, useMemo, useState } from 'react'
+import { Keyboard, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { QrMatrix } from '@/components/qr-matrix'
+import { CallerPass, IconCheckCircle, IconClipboard, IconClose, IconQrScan } from '@/components/receipt'
+import { ScanModal } from '@/components/scan-modal'
 import { ScoreBoard } from '@/components/score-board'
 import { WalletHeader } from '@/components/wallet-header'
 import { isValidSolanaAddress, parseProfileInput } from '@/core/index'
 import { formatError } from '@/features/wallet/util/format-error'
 import { api } from '@/services/api'
 import { getRecentAudits, saveRecentAudit } from '@/services/storage'
-import { PALETTE, TABULAR_NUMS, shortAddr } from '@/theme'
+import { PALETTE, TYPE, shortAddr } from '@/theme'
 
 type AuditTabMode = 'lookup' | 'my-qr'
 
@@ -33,15 +33,13 @@ export default function AuditScreen() {
     tabState.deepRaw === rawDeep ? tabState.mode : parsedDeep ? 'lookup' : tabState.mode
 
   const [queryText, setQueryText] = useState('')
+  const [editingLookup, setEditingLookup] = useState(false)
   const [customLookup, setCustomLookup] = useState<{ deepRaw: string; val: string } | null>(null)
   const effectiveLookup =
     customLookup && customLookup.deepRaw === rawDeep ? customLookup.val : (parsedDeep?.addressOrDomain ?? myAddr ?? '')
 
   const [inputErr, setInputErr] = useState<string | null>(null)
   const [scannerOpen, setScannerOpen] = useState(false)
-  const scanLockRef = useRef(false)
-  const [copiedQr, setCopiedQr] = useState(false)
-
   const [camPerm, requestCamPerm] = useCameraPermissions()
 
   const seekerQuery = useQuery({
@@ -97,12 +95,26 @@ export default function AuditScreen() {
     Keyboard.dismiss()
     const parsed = parseProfileInput(raw)
     if (!parsed) {
-      setInputErr('Enter a Solana address, .skr domain, or scan a Caller QR.')
+      setInputErr('Enter a Solana address, .skr domain, or Called It link.')
       return
     }
     setInputErr(null)
     setQueryText(parsed.addressOrDomain)
     setCustomLookup({ deepRaw: rawDeep, val: parsed.addressOrDomain })
+    setEditingLookup(false)
+  }
+
+  async function handlePasteLookup() {
+    try {
+      const clip = await Clipboard.getStringAsync()
+      if (!clip.trim()) {
+        setInputErr('Clipboard is empty.')
+        return
+      }
+      submitLookup(clip.trim())
+    } catch (e) {
+      setInputErr(formatError(e))
+    }
   }
 
   async function openCameraScanner() {
@@ -119,43 +131,26 @@ export default function AuditScreen() {
         return
       }
     }
-    scanLockRef.current = false
     setScannerOpen(true)
   }
 
-  function handleBarcodeScanned(result: BarcodeScanningResult) {
-    if (scanLockRef.current) return
-    const parsed = parseProfileInput(result.data)
-    if (!parsed) {
-      scanLockRef.current = true
-      setInputErr('QR code does not contain a Solana address or Called It profile link.')
-      setTimeout(() => {
-        scanLockRef.current = false
-      }, 1500)
-      return
-    }
-    scanLockRef.current = true
-    setScannerOpen(false)
-    setTabState({ deepRaw: rawDeep, mode: 'lookup' })
-    submitLookup(parsed.addressOrDomain)
-  }
+  const showResolvedChip = Boolean(resolvedAddr) && !editingLookup
+  const showMyChip = Boolean(myAddr && !(showResolvedChip && resolvedAddr === myAddr))
+  const visibleRecentChips = recent
+    .filter((r) => r.address !== myAddr && !(showResolvedChip && resolvedAddr === r.address))
+    .slice(0, 3)
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <WalletHeader subtitle="Scan a caller QR or .skr before following" title="Audit Caller" />
+        <WalletHeader title="Audit" />
 
-        {/* Mode Toggle */}
-        <View style={styles.modeRow}>
+        {/* Segmented Mode Switch */}
+        <View style={styles.modeTrack}>
           <Pressable
             onPress={() => setTabState({ deepRaw: rawDeep, mode: 'lookup' })}
             style={[styles.modeBtn, effectiveTabMode === 'lookup' && styles.modeBtnActive]}
           >
-            <Ionicons
-              color={effectiveTabMode === 'lookup' ? PALETTE.bg : PALETTE.muted}
-              name="scan-outline"
-              size={15}
-            />
             <Text style={[styles.modeText, effectiveTabMode === 'lookup' && styles.modeTextActive]}>Scan / Lookup</Text>
           </Pressable>
 
@@ -166,70 +161,83 @@ export default function AuditScreen() {
             }}
             style={[styles.modeBtn, effectiveTabMode === 'my-qr' && styles.modeBtnActive]}
           >
-            <Ionicons
-              color={effectiveTabMode === 'my-qr' ? PALETTE.bg : PALETTE.muted}
-              name="qr-code-outline"
-              size={15}
-            />
-            <Text style={[styles.modeText, effectiveTabMode === 'my-qr' && styles.modeTextActive]}>My Profile QR</Text>
+            <Text style={[styles.modeText, effectiveTabMode === 'my-qr' && styles.modeTextActive]}>Caller Pass</Text>
           </Pressable>
         </View>
 
         {effectiveTabMode === 'lookup' ? (
           <>
-            {scannerOpen ? (
-              <View style={styles.scannerBox}>
-                <CameraView
-                  barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-                  onBarcodeScanned={handleBarcodeScanned}
-                  style={styles.camera}
-                />
-                <View pointerEvents="none" style={styles.reticleWrap}>
-                  <View style={styles.reticleFrame}>
-                    <View style={[styles.corner, styles.cornerTL]} />
-                    <View style={[styles.corner, styles.cornerTR]} />
-                    <View style={[styles.corner, styles.cornerBL]} />
-                    <View style={[styles.corner, styles.cornerBR]} />
-                  </View>
-                  <Text style={styles.reticleLabel}>Scanning QR…</Text>
-                </View>
-                <View style={styles.scannerOverlay}>
-                  <Text style={styles.scannerHint}>Point camera at a Called It / Solana QR</Text>
-                  <Pressable onPress={() => setScannerOpen(false)} style={styles.closeCamBtn}>
-                    <Text style={styles.closeCamText}>Close Camera</Text>
-                  </Pressable>
-                </View>
-              </View>
-            ) : null}
-
-            <View style={styles.searchCard}>
+            {/* Search / Resolved Chip + Dedicated 48dp Scan Button */}
+            <View style={styles.searchSection}>
               <View style={styles.searchRow}>
-                <TextInput
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  onChangeText={setQueryText}
-                  onSubmitEditing={() => submitLookup(queryText)}
-                  placeholder="Enter Solana address or .skr domain"
-                  placeholderTextColor={PALETTE.dim}
-                  returnKeyType="search"
-                  style={styles.input}
-                  value={queryText}
-                />
+                {showResolvedChip ? (
+                  <Pressable
+                    onPress={() => {
+                      setQueryText(effectiveLookup)
+                      setEditingLookup(true)
+                    }}
+                    style={styles.resolvedChipBox}
+                  >
+                    <View style={styles.resolvedLeft}>
+                      <IconCheckCircle color={PALETTE.up} size={15} />
+                      <Text numberOfLines={1} style={styles.resolvedLabel}>
+                        {seekerQuery.data?.skrDomain || shortAddr(resolvedAddr!)}
+                      </Text>
+                    </View>
+                    <Pressable
+                      accessibilityLabel="Edit wallet address"
+                      hitSlop={8}
+                      onPress={() => {
+                        setQueryText('')
+                        setEditingLookup(true)
+                      }}
+                      style={styles.chipCloseBtn}
+                    >
+                      <IconClose color={PALETTE.muted} size={14} />
+                    </Pressable>
+                  </Pressable>
+                ) : (
+                  <View style={styles.inputBox}>
+                    <TextInput
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      onChangeText={setQueryText}
+                      onSubmitEditing={() => submitLookup(queryText)}
+                      placeholder="Address, .skr, or Called It link"
+                      placeholderTextColor={PALETTE.dim}
+                      returnKeyType="search"
+                      style={styles.input}
+                      value={queryText}
+                    />
+                    <Pressable
+                      accessibilityLabel="Paste address from clipboard"
+                      hitSlop={6}
+                      onPress={() => void handlePasteLookup()}
+                      style={styles.inlinePasteBtn}
+                    >
+                      <IconClipboard color={PALETTE.secondary} size={16} />
+                    </Pressable>
+                  </View>
+                )}
+
                 <Pressable
                   accessibilityLabel="Open QR Camera"
                   onPress={() => void openCameraScanner()}
-                  style={styles.camBtn}
+                  style={styles.scanSquareBtn}
                 >
-                  <Ionicons color={PALETTE.accent} name="camera-outline" size={18} />
+                  <IconQrScan color={PALETTE.text} size={19} />
                 </Pressable>
-                <Pressable onPress={() => submitLookup(queryText)} style={styles.goBtn}>
-                  <Text style={styles.goText}>Audit</Text>
-                </Pressable>
+
+                {!showResolvedChip ? (
+                  <Pressable onPress={() => submitLookup(queryText)} style={styles.goBtn}>
+                    <Text style={styles.goText}>Audit</Text>
+                  </Pressable>
+                ) : null}
               </View>
 
-              {myAddr || recent.length > 0 ? (
+              {showMyChip || visibleRecentChips.length > 0 ? (
                 <View style={styles.chipRow}>
-                  {myAddr ? (
+                  {showMyChip && myAddr ? (
                     <Pressable
                       onPress={() => submitLookup(myAddr)}
                       style={[styles.chip, effectiveLookup === myAddr && styles.chipActive]}
@@ -239,20 +247,18 @@ export default function AuditScreen() {
                       </Text>
                     </Pressable>
                   ) : null}
-                  {recent
-                    .filter((r) => r.address !== myAddr)
-                    .slice(0, 3)
-                    .map((r) => (
+                  {visibleRecentChips.map((r) => {
+                    const active = effectiveLookup === r.address
+                    return (
                       <Pressable
                         key={r.address}
                         onPress={() => submitLookup(r.address)}
-                        style={[styles.chip, effectiveLookup === r.address && styles.chipActive]}
+                        style={[styles.chip, active && styles.chipActive]}
                       >
-                        <Text style={[styles.chipText, effectiveLookup === r.address && styles.chipTextActive]}>
-                          {r.label}
-                        </Text>
+                        <Text style={[styles.chipText, active && styles.chipTextActive]}>{r.label}</Text>
                       </Pressable>
-                    ))}
+                    )
+                  })}
                 </View>
               ) : null}
 
@@ -269,22 +275,22 @@ export default function AuditScreen() {
             </View>
 
             {!effectiveLookup ? (
-              <View style={styles.promptCard}>
-                <Text style={styles.promptTitle}>Verify any Solana caller before copying</Text>
+              <View style={styles.promptBox}>
+                <Text style={styles.promptTitle}>Verify a caller before copying a trade</Text>
                 <Text style={styles.promptBody}>
-                  Scan a caller QR or enter any Solana address or .skr domain to audit signer-verified devnet calls and
-                  mainnet Seeker Genesis Token ownership.
+                  Scan a Caller Pass QR or enter any Solana address or .skr domain to audit signer-verified devnet
+                  calls.
                 </Text>
               </View>
             ) : !directAddr && seekerQuery.data && !seekerQuery.data.found ? (
-              <View style={styles.notFoundCard}>
+              <View style={styles.notFoundBox}>
                 <Text style={styles.notFoundTitle}>Domain not found on mainnet</Text>
                 <Text style={styles.notFoundBody}>
                   {effectiveLookup} is not registered or expired in AllDomains .skr.
                 </Text>
               </View>
             ) : !directAddr && seekerQuery.error ? (
-              <View style={styles.notFoundCard}>
+              <View style={styles.notFoundBox}>
                 <Text style={styles.notFoundTitle}>Seeker Lookup Unavailable (503)</Text>
                 <Text style={styles.notFoundBody}>{formatError(seekerQuery.error)}</Text>
                 <Pressable onPress={() => void seekerQuery.refetch()} style={styles.retryBtn}>
@@ -307,290 +313,255 @@ export default function AuditScreen() {
               />
             ) : null}
           </>
-        ) : (
-          <View style={styles.qrCard}>
-            {!myAddr ? (
-              <>
-                <Text style={styles.qrTitle}>Connect wallet to generate your Profile QR</Text>
-                <Text style={styles.qrSub}>
-                  Anyone scanning your QR verifies your signer-verified devnet call record and Seeker Genesis Token
-                  badge.
-                </Text>
-                <Pressable onPress={() => void connect().catch(() => {})} style={styles.connectBtn}>
-                  <Text style={styles.connectText}>Connect Wallet (0 SOL)</Text>
-                </Pressable>
-              </>
-            ) : (
-              <>
-                <Text style={styles.qrTitle}>Your Caller Profile QR</Text>
-                <Text style={styles.qrSub}>
-                  Scan with Called It or Android Camera to audit this wallet&apos;s verified hit rate before trusting a
-                  call.
-                </Text>
-                <QrMatrix value={`calledit:///audit?addr=${myAddr}`} size={208} />
-                <Text selectable style={styles.qrAddr}>
-                  {myAddr}
-                </Text>
-                <View style={styles.qrActions}>
-                  <Pressable
-                    onPress={async () => {
-                      await Clipboard.setStringAsync(`calledit:///audit?addr=${myAddr}`)
-                      setCopiedQr(true)
-                      setTimeout(() => setCopiedQr(false), 1800)
-                    }}
-                    style={styles.qrSecBtn}
-                  >
-                    <Text style={styles.qrSecText}>{copiedQr ? 'Copied!' : 'Copy QR Link'}</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() =>
-                      void Share.share({
-                        message: `Verify my on-chain call record on Called It: calledit:///audit?addr=${myAddr}`,
-                      })
-                    }
-                    style={styles.qrPriBtn}
-                  >
-                    <Text style={styles.qrPriText}>Share Profile</Text>
-                  </Pressable>
-                </View>
-
-                <View style={styles.qrStatsCard}>
-                  <Text style={[styles.qrStatsLine, TABULAR_NUMS]}>
-                    {myScoreQuery.data
-                      ? `n=${myScoreQuery.data.summary.totalCalls} calls · beat SOL ${myScoreQuery.data.summary.beatSolCount}/${myScoreQuery.data.summary.wilsonVsSol.n} · 95% CI ${Math.round(myScoreQuery.data.summary.wilsonVsSol.low * 100)}–${Math.round(myScoreQuery.data.summary.wilsonVsSol.high * 100)}%`
-                      : 'Loading verified call stats…'}
-                  </Text>
-                  <Text style={[styles.qrSgtLine, mySeekerQuery.data?.isSeekerVerified && { color: PALETTE.seeker }]}>
-                    {mySeekerQuery.data?.isSeekerVerified
-                      ? `Seeker-Verified Caller · SGT #${mySeekerQuery.data.memberNumbers[0] ?? '—'}`
-                      : 'Standard Solana wallet · devnet call record active'}
-                  </Text>
-                </View>
-              </>
-            )}
+        ) : !myAddr ? (
+          <View style={styles.connectBox}>
+            <Text style={styles.promptTitle}>Connect wallet to mint your Caller Pass</Text>
+            <Text style={styles.promptBody}>
+              Anyone scanning your QR verifies your signer-verified devnet call record and Seeker Genesis Token badge.
+            </Text>
+            <Pressable onPress={() => void connect().catch(() => {})} style={styles.connectBtn}>
+              <Text style={styles.connectText}>Connect Wallet (0 SOL)</Text>
+            </Pressable>
           </View>
+        ) : (
+          <CallerPass
+            address={myAddr}
+            beatSolCount={myScoreQuery.data?.summary.beatSolCount ?? 0}
+            ciHigh={myScoreQuery.data?.summary.wilsonVsSol.high ?? 1}
+            ciLow={myScoreQuery.data?.summary.wilsonVsSol.low ?? 0}
+            isStatsReady={Boolean(myScoreQuery.data)}
+            memberNumber={mySeekerQuery.data?.memberNumbers[0]}
+            seekerVerified={Boolean(mySeekerQuery.data?.isSeekerVerified)}
+            skrDomain={mySeekerQuery.data?.skrDomain}
+            totalCalls={myScoreQuery.data?.summary.totalCalls ?? 0}
+            wilsonN={myScoreQuery.data?.summary.wilsonVsSol.n ?? 0}
+          />
         )}
       </ScrollView>
+
+      <ScanModal
+        onClose={() => setScannerOpen(false)}
+        onScannedAddress={(addrOrDomain) => {
+          setScannerOpen(false)
+          setTabState({ deepRaw: rawDeep, mode: 'lookup' })
+          submitLookup(addrOrDomain)
+        }}
+        visible={scannerOpen}
+      />
     </SafeAreaView>
   )
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: PALETTE.bg },
-  scroll: { padding: 16, paddingBottom: 32, gap: 14 },
-  modeRow: {
+  safe: {
+    flex: 1,
+    backgroundColor: PALETTE.bg,
+  },
+  scroll: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 28,
+    gap: 14,
+  },
+  modeTrack: {
     flexDirection: 'row',
-    backgroundColor: PALETTE.surface,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: PALETTE.border,
-    padding: 4,
+    backgroundColor: PALETTE.surfaceElevated,
+    borderRadius: 14,
+    padding: 3,
     gap: 4,
   },
   modeBtn: {
     flex: 1,
-    flexDirection: 'row',
+    minHeight: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: 9,
+    borderRadius: 11,
   },
-  modeBtnActive: { backgroundColor: PALETTE.accent },
-  modeText: { color: PALETTE.muted, fontSize: 13, fontWeight: '700' },
-  modeTextActive: { color: PALETTE.bg },
-  scannerBox: {
-    height: 290,
-    borderRadius: 16,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: PALETTE.accent,
-    backgroundColor: '#000',
+  modeBtnActive: {
+    backgroundColor: '#2B313B',
   },
-  camera: { flex: 1 },
-  reticleWrap: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
+  modeText: {
+    ...TYPE.bodyMedium,
+    color: PALETTE.muted,
+    fontSize: 13,
+  },
+  modeTextActive: {
+    color: PALETTE.text,
+  },
+  searchSection: {
     gap: 10,
   },
-  reticleFrame: {
-    width: 156,
-    height: 156,
-    position: 'relative',
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-  corner: {
-    position: 'absolute',
-    width: 24,
-    height: 24,
-    borderColor: PALETTE.accent,
-  },
-  cornerTL: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: 6 },
-  cornerTR: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: 6 },
-  cornerBL: { bottom: 0, left: 0, borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: 6 },
-  cornerBR: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 6 },
-  reticleLabel: {
-    color: PALETTE.accent,
-    backgroundColor: 'rgba(10,13,18,0.75)',
-    fontSize: 11,
-    fontWeight: '700',
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  scannerOverlay: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: 'rgba(10,13,18,0.85)',
-    padding: 12,
+  resolvedChipBox: {
+    flex: 1,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  scannerHint: { color: PALETTE.text, fontSize: 12, fontWeight: '600', flex: 1 },
-  closeCamBtn: {
     backgroundColor: PALETTE.surfaceElevated,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  closeCamText: { color: PALETTE.accent, fontSize: 12, fontWeight: '700' },
-  searchCard: {
-    backgroundColor: PALETTE.surface,
-    borderColor: PALETTE.border,
+    borderRadius: 12,
     borderWidth: 1,
-    borderRadius: 16,
-    padding: 12,
-    gap: 10,
+    borderColor: PALETTE.hairline,
+    paddingHorizontal: 13,
   },
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  input: {
+  resolvedLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     flex: 1,
-    backgroundColor: PALETTE.surfaceElevated,
-    borderColor: PALETTE.border,
-    borderWidth: 1,
-    borderRadius: 10,
+  },
+  resolvedLabel: {
+    ...TYPE.mono,
     color: PALETTE.text,
     fontSize: 13,
-    paddingHorizontal: 11,
-    paddingVertical: 9,
+    flexShrink: 1,
   },
-  camBtn: {
+  chipCloseBtn: {
+    width: 30,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inputBox: {
+    flex: 1,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: PALETTE.surfaceElevated,
-    borderColor: PALETTE.border,
+    borderRadius: 12,
     borderWidth: 1,
-    borderRadius: 10,
-    padding: 9,
+    borderColor: PALETTE.hairline,
+    paddingLeft: 12,
+    paddingRight: 6,
   },
-  goBtn: {
-    backgroundColor: PALETTE.accent,
-    borderRadius: 10,
-    paddingHorizontal: 14,
+  input: {
+    flex: 1,
+    ...TYPE.body,
+    color: PALETTE.text,
+    fontSize: 13,
+    lineHeight: 18,
     paddingVertical: 10,
   },
-  goText: { color: PALETTE.bg, fontSize: 13, fontWeight: '800' },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: PALETTE.border,
+  inlinePasteBtn: {
+    width: 34,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scanSquareBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
     backgroundColor: PALETTE.surfaceElevated,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-  },
-  chipActive: {
-    borderColor: PALETTE.accent,
-    backgroundColor: 'rgba(34, 211, 238, 0.14)',
-  },
-  chipText: { color: PALETTE.muted, fontSize: 11, fontWeight: '700' },
-  chipTextActive: { color: PALETTE.accent },
-  errRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  errText: { color: PALETTE.down, fontSize: 12, flex: 1 },
-  settingsLink: { color: PALETTE.accent, fontSize: 12, fontWeight: '700', textDecorationLine: 'underline' },
-  promptCard: {
-    backgroundColor: PALETTE.surface,
-    borderColor: PALETTE.border,
     borderWidth: 1,
-    borderRadius: 16,
-    padding: 18,
+    borderColor: PALETTE.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  goBtn: {
+    minWidth: 64,
+    minHeight: 48,
+    borderRadius: 12,
+    backgroundColor: PALETTE.pillActiveBg,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  goText: {
+    ...TYPE.button,
+    fontSize: 13,
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
-  promptTitle: { color: PALETTE.text, fontSize: 16, fontWeight: '800' },
-  promptBody: { color: PALETTE.secondary, fontSize: 13, lineHeight: 19 },
-  notFoundCard: {
-    backgroundColor: PALETTE.surface,
+  chip: {
+    minHeight: 32,
+    borderRadius: 999,
+    backgroundColor: PALETTE.surfaceElevated,
+    borderWidth: 1,
+    borderColor: PALETTE.hairline,
+    paddingHorizontal: 12,
+    justifyContent: 'center',
+  },
+  chipActive: {
+    backgroundColor: PALETTE.pillActiveBg,
+    borderColor: PALETTE.pillActiveBg,
+  },
+  chipText: {
+    ...TYPE.captionMedium,
+    color: PALETTE.secondary,
+  },
+  chipTextActive: {
+    color: PALETTE.pillActiveText,
+  },
+  errRow: {
+    gap: 4,
+  },
+  errText: {
+    ...TYPE.caption,
+    color: PALETTE.down,
+  },
+  settingsLink: {
+    ...TYPE.captionMedium,
+    color: PALETTE.text,
+    textDecorationLine: 'underline',
+  },
+  promptBox: {
+    paddingVertical: 14,
+    gap: 6,
+  },
+  promptTitle: {
+    ...TYPE.cardTitle,
+  },
+  promptBody: {
+    ...TYPE.body,
+    color: PALETTE.muted,
+  },
+  notFoundBox: {
+    backgroundColor: PALETTE.surfaceElevated,
     borderColor: PALETTE.amberBorder,
     borderWidth: 1,
     borderRadius: 14,
-    padding: 16,
+    padding: 15,
     gap: 8,
   },
-  notFoundTitle: { color: PALETTE.amber, fontSize: 14, fontWeight: '800' },
-  notFoundBody: { color: PALETTE.secondary, fontSize: 13 },
+  notFoundTitle: {
+    ...TYPE.bodySemiBold,
+    color: PALETTE.amber,
+  },
+  notFoundBody: {
+    ...TYPE.caption,
+    color: PALETTE.secondary,
+  },
   retryBtn: {
     alignSelf: 'flex-start',
-    backgroundColor: PALETTE.surfaceElevated,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  retryText: { color: PALETTE.accent, fontSize: 12, fontWeight: '700' },
-  qrCard: {
-    backgroundColor: PALETTE.surface,
-    borderColor: PALETTE.border,
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 20,
-    alignItems: 'center',
-    gap: 14,
-  },
-  qrTitle: { color: PALETTE.text, fontSize: 17, fontWeight: '800', textAlign: 'center' },
-  qrSub: { color: PALETTE.muted, fontSize: 13, textAlign: 'center', lineHeight: 18 },
-  qrAddr: { color: PALETTE.secondary, fontSize: 11, textAlign: 'center' },
-  qrActions: { flexDirection: 'row', gap: 10, width: '100%' },
-  qrSecBtn: {
-    flex: 1,
-    backgroundColor: PALETTE.surfaceElevated,
-    borderColor: PALETTE.borderStrong,
-    borderWidth: 1,
+    minHeight: 38,
+    backgroundColor: PALETTE.surfaceHigh,
     borderRadius: 10,
-    paddingVertical: 11,
-    alignItems: 'center',
+    paddingHorizontal: 14,
+    justifyContent: 'center',
   },
-  qrSecText: { color: PALETTE.accent, fontSize: 13, fontWeight: '700' },
-  qrPriBtn: {
-    flex: 1,
-    backgroundColor: PALETTE.accent,
-    borderRadius: 10,
-    paddingVertical: 11,
-    alignItems: 'center',
+  retryText: {
+    ...TYPE.buttonCompact,
   },
-  qrPriText: { color: PALETTE.bg, fontSize: 13, fontWeight: '800' },
+  connectBox: {
+    paddingTop: 12,
+    gap: 12,
+  },
   connectBtn: {
-    width: '100%',
-    backgroundColor: PALETTE.accent,
-    borderRadius: 12,
-    paddingVertical: 13,
+    minHeight: 50,
+    backgroundColor: PALETTE.pillActiveBg,
+    borderRadius: 14,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  connectText: { color: PALETTE.bg, fontSize: 14, fontWeight: '900' },
-  qrStatsCard: {
-    width: '100%',
-    backgroundColor: PALETTE.surfaceElevated,
-    borderColor: PALETTE.border,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    alignItems: 'center',
-    gap: 4,
+  connectText: {
+    ...TYPE.button,
   },
-  qrStatsLine: { color: PALETTE.text, fontSize: 13, fontWeight: '700', textAlign: 'center' },
-  qrSgtLine: { color: PALETTE.muted, fontSize: 12, textAlign: 'center' },
 })

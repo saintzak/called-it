@@ -20,6 +20,7 @@ export interface CommitCallResult {
   signature: string
   memo: string
   mode: 'sponsored' | 'faucet-self' | 'self-funded'
+  resolvesAtMs: number
   notificationScheduled: boolean
   notificationNote?: string
 }
@@ -34,8 +35,9 @@ export async function commitPredictionCall(params: {
   direction: CallDirection
   horizonSec: CallHorizonSec
   snapshot: Partial<CallSnapshot>
+  onStageChange?: (stage: 'signing' | 'sending') => void
 }): Promise<CommitCallResult> {
-  const { account, client, wallet, mint, pool, symbol, direction, horizonSec, snapshot } = params
+  const { account, client, wallet, mint, pool, symbol, direction, horizonSec, snapshot, onStageChange } = params
   const userPubkey = account.address.toString()
   const memo = encodeCallMemo({ mint, pool, direction, horizonSec, snapshot })
 
@@ -55,8 +57,10 @@ export async function commitPredictionCall(params: {
       format: 'legacy',
     })
     const decodedTx = getTransactionDecoder().decode(getBase64Encoder().encode(built.transactionBase64))
+    onStageChange?.('signing')
     const signedTx = await wallet.signTransactions(decodedTx)
     pendingSponsoredSig = String(getSignatureFromTransaction(signedTx))
+    onStageChange?.('sending')
     const wireB64 = getBase64EncodedWireTransaction(signedTx)
     const sig = await client.rpc
       .sendTransaction(wireB64, { encoding: 'base64', preflightCommitment: 'confirmed' })
@@ -159,6 +163,7 @@ export async function commitPredictionCall(params: {
     signature,
     memo,
     mode,
+    resolvesAtMs: (nowSec + horizonSec) * 1000,
     notificationScheduled: notif.scheduled,
     notificationNote: notif.reason,
   }

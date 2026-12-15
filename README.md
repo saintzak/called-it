@@ -75,30 +75,40 @@ Once recorded on Solana Devnet, calls cannot be edited or deleted, and both the 
 ## Installable APK, Demo Video & Judge Quick-Start
 
 - **Build Provenance**: Brand-new project built from scratch for the Solana Mobile Long Tail track (no prior codebase reused).
-- **Android Build**: Universal signed release APK (`arm64-v8a` + `x86_64`, `minSdk 24`, `targetSdk 36`, `versionName 1.0.0`, `103,772,816` bytes, SHA-256 `9D4C13AB723EB25D7958EDFCD11B9E48F342982724836D1AA8D927175DC57FCC`) compiled locally via `./gradlew assembleRelease` — download [called-it-v1.0.0-universal-release.apk](https://github.com/saintzak/called-it/releases/download/v1.0.0/called-it-v1.0.0-universal-release.apk) ([Release v1.0.0](https://github.com/saintzak/called-it/releases/tag/v1.0.0)).
-- **Demo Video (`<= 3:00`)**: [Watch 2:00 1080p Walkthrough](https://called-it-api.vercel.app/demo.html) · [Direct MP4 Download (3.48 MB)](https://github.com/saintzak/called-it/releases/download/v1.0.0/called-it-demo-1080p.mp4) (SHA-256 `49157069C2B0E4E2FE013B0AE1050A33E81627527E488C9C8906D6BC6BDFF3DF`).
+- **Installable Android Build (`v1.1.0`)**: Universal signed release APK (`arm64-v8a` + `x86_64`, `minSdk 24`, `targetSdk 36`, `versionCode 2`, `versionName 1.1.0`, `104,337,332` bytes, SHA-256 `310B4DA8FD04E875CEA6309640678C44F424FE45D1BEAAF2640EA273FE6D52AF`, `0` CoinGecko secrets embedded) compiled locally via `./gradlew assembleRelease` — download [called-it-v1.1.0-universal-release.apk](https://github.com/saintzak/called-it/releases/download/v1.1.0/called-it-v1.1.0-universal-release.apk) ([Release v1.1.0](https://github.com/saintzak/called-it/releases/tag/v1.1.0); baseline [Release v1.0.0](https://github.com/saintzak/called-it/releases/tag/v1.0.0) preserved).
+- **Demo Video (`1:36`, `<= 3:00`)**: [Watch 1080p Walkthrough](https://called-it-api.vercel.app/demo.html) · [Direct MP4 Download (3.08 MB)](https://github.com/saintzak/called-it/releases/download/v1.1.0/called-it-demo-v1.1.0-1080p.mp4) (`96.40s`, SHA-256 `3F09A88C63C8E2F1C4662A568B33417DB63D0F03C6B09F293EE4975541200D3E`).
 
 ### Judge Quick-Start (0 SOL Required)
 
 1. Install **Solana Mobile Fake Wallet** on Android 16 / emulator (or connect any MWA-compatible wallet for 0-SOL SIWS).
-2. Install `called-it-v1.0.0-universal-release.apk` (`com.saintzak.calledit`).
-3. Open **Call**, connect Fake Wallet (`0 SOL`), pick any token (or Share from GeckoTerminal via Android Share Sheet), and tap **Record** to sign a fee-sponsored Devnet call in one MWA prompt.
-4. Open **Audit**, look up live verified wallet `5VKupeHZKmjBQbGEb3J7rCpdQPikhYde2BbHcWRu1N8g` (or tap **My Wallet**), and open any closed row's **Evidence** modal to verify raw token return, SOL return, and exact 1:1 candle timestamps.
-5. Open **Info** to run **Sign-In With Solana (0 SOL)** and inspect live proxy rate limit & sponsor SOL balance from `https://called-it-api.vercel.app/api/health`.
+2. Install `called-it-v1.1.0-universal-release.apk` (`com.saintzak.calledit`).
+3. Open **Call**, connect Fake Wallet (`0 SOL`), pick any token (or Share from GeckoTerminal via Android Share Sheet), and tap **Record** to sign a fee-sponsored Devnet call in one MWA prompt (verified E2E TX `4LztV29btxdh1YQY1Sod17o3h2yTt3uHLRg9WEpyYahCbbeNuxvR5J7XHAPdm8eNWXdS2XkhYWtSZyvXepcwbTCN`).
+4. Open **Audit**, look up live verified wallet `5VKupeHZKmjBQbGEb3J7rCpdQPikhYde2BbHcWRu1N8g` (`12` closed · `5/12` beat SOL · `42%` · Wilson 95% CI `19–68%` · `0` open · `0` unscorable · `0` hedged) or scan a Caller Pass QR live with the camera, and tap any closed row to inspect its **Call Receipt** modal (`Called at` / `Entry candle open` / `Exit candle close` UTC timestamps, directional formula, Explorer & GeckoTerminal links).
+5. Open **Trust** to run **Sign-In With Solana (0 SOL)** and **Sign a message**, then expand **All systems normal** to inspect live CoinGecko Pro quota (`500 rpm`) & sponsor SOL balance from `https://called-it-api.vercel.app/api/health`.
 
 ## Screenshots
 
-Captured on Android 16 (`seeker36`) with Fake Wallet and SystemUI demo mode enabled:
+Captured on Android 16 (`seeker36`) with Fake Wallet and SystemUI `12:00` demo mode enabled (`v1.1.0` "The Call Receipt" UI):
 
 | Call Tab (BONK 5-Metric Card) | Android Share Sheet Intake (JUP) |
 | :---: | :---: |
-| <img src="./docs/screenshots/01-call-bonk.png" width="320" alt="Call screen showing BONK conditions and sticky Record CTA" /> | <img src="./docs/screenshots/02-share-intake.png" width="320" alt="Jupiter conditions loaded via Android Share Sheet" /> |
+| <img src="./docs/screenshots/01-call-bonk.png" width="320" alt="Call screen showing BONK liquidity, 24h flow, holders, authority checks, and neutral UP/DOWN buttons" /> | <img src="./docs/screenshots/02-share-intake.png" width="320" alt="Jupiter conditions resolved via Android Share Sheet" /> |
 
-| Verified Record & Wilson 95% CI | Trust & Info (0-SOL SIWS) |
+| Live Single-Call Countdown (`0 closed · 1 OPEN`) | Populated Audit (`5VKu...1N8g`: `42%` · `5/12`) |
 | :---: | :---: |
-| <img src="./docs/screenshots/03-record.png" width="320" alt="Verified devnet scoreboard showing 4/10 calls beating SOL with 0 hedged overlaps and Wilson 95% CI" /> | <img src="./docs/screenshots/07-info-siws.png" width="320" alt="0-SOL SIWS verification and proxy health" /> |
+| <img src="./docs/screenshots/03-record.png" width="320" alt="Live Devnet Record screen for 0-SOL caller showing 0 closed and 1 OPEN BONK call counting down" /> | <img src="./docs/screenshots/04-audit.png" width="320" alt="Audited track record for 5VKu...1N8g showing 12 closed non-hedged calls, 5/12 beating SOL (42%), and Wilson 95% CI 19–68%" /> |
 
-Additional verified captures (`03b-evidence-modal.png`, `04-audit.png`, `05-audit-qr.png`, `06-camera-scanner.png`) live under [`docs/screenshots/`](./docs/screenshots).
+| Live CameraX QR Scanner (`Walk_to_image_room`) | Trust & Cryptographic Proofs (`0-SOL SIWS`) |
+| :---: | :---: |
+| <img src="./docs/screenshots/06-camera-scanner.png" width="320" alt="CameraX and MLKit QR scanner framing a Caller Pass QR for auto-decode" /> | <img src="./docs/screenshots/07-info-siws.png" width="320" alt="0-SOL SIWS verification and expanded CoinGecko Pro proxy health telemetry" /> |
+
+Additional verified `v1.1.0` captures ([`01-call-360dp.png`](./docs/screenshots/01-call-360dp.png) at `360dp` compact width, [`02b-call-confirmed.png`](./docs/screenshots/02b-call-confirmed.png) sponsored commit footer receipt, [`03b-evidence-modal.png`](./docs/screenshots/03b-evidence-modal.png) MEW Call Receipt proof, and [`05-audit-qr.png`](./docs/screenshots/05-audit-qr.png) ticket-notched Caller Pass QR) live under [`docs/screenshots/`](./docs/screenshots).
+
+## Known Limitations
+
+- **Devnet Commits vs. Mainnet Candles**: On-chain `ci1` memos anchor on Solana Devnet (enabling zero-cost judge testing via MWA fee sponsorship), while token conditions and 1:1 benchmark OHLCV candles query Solana Mainnet pools via CoinGecko Pro.
+- **Transient Empty Candle Responses**: A temporarily empty CoinGecko candle response is shown as Unscorable until the next refresh; closed windows are cached in-memory per proxy isolate (`ttlMs = 86,400,000`).
+- **Emulator vs. Hardware MWA**: On-device Seeker `SGT` NFTs and `.skr` domains resolve against Solana Mainnet, while emulator E2E testing uses Solana Mobile Fake Wallet on Devnet with emulated/virtualscene dual cameras.
 
 ---
 

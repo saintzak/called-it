@@ -1,243 +1,364 @@
-import React from 'react'
-import { Image, StyleSheet, Text, View } from 'react-native'
+import React, { useEffect, useState } from 'react'
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { IconAlertTriangle, IconCheckCircle, Sparkline, TokenAvatar } from '@/components/receipt'
 import type { TokenConditionsCard } from '@/services/api'
-import { PALETTE, TABULAR_NUMS, formatAgeHours, formatUsd, shortAddr } from '@/theme'
+import { PALETTE, TYPE, formatAgeHours, formatRelativeTime, formatUsd, shortAddr } from '@/theme'
 import { AttributionFooter } from './attribution-footer'
 
 export function ConditionsCard({ card }: { card: TokenConditionsCard }) {
-  const displaySymbol = card.symbol.trim().toUpperCase()
-  const showName = Boolean(card.name.trim()) && card.name.trim().toLowerCase() !== displaySymbol.toLowerCase()
+  const { width: windowWidth } = useWindowDimensions()
+  const isWide = windowWidth >= 400
+  const [nowMs, setNowMs] = useState(() => Date.now())
 
-  const mintStatus =
-    card.mintAuthority === 'yes' ? 'Mint active ⚠' : card.mintAuthority === 'no' ? 'Mint renounced ✓' : 'Mint —'
-  const freezeStatus =
-    card.freezeAuthority === 'yes'
-      ? 'Freeze active ⚠'
-      : card.freezeAuthority === 'no'
-        ? 'Freeze renounced ✓'
-        : 'Freeze —'
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 15_000)
+    return () => clearInterval(id)
+  }, [])
+
+  const displaySymbol = card.symbol.trim().toUpperCase()
+  const pairLabel = card.poolName || (card.poolAddress ? shortAddr(card.poolAddress) : 'Solana Pool')
+
+  const rel = formatRelativeTime(card.asOf, nowMs)
+  const ageSec = card.asOf ? Math.max(0, Math.round((nowMs - Date.parse(card.asOf)) / 1000)) : 0
+  const isStaleOrOld = card.stale || ageSec > 300
+  const freshnessText = rel ? (isStaleOrOld ? `Cached ${rel}` : `Updated ${rel}`) : null
+
+  const buys = card.buys24h ?? 0
+  const sells = card.sells24h ?? 0
+  const totalTrades = buys + sells
+  const buyPct = totalTrades > 0 ? Math.max(0.06, Math.min(0.94, buys / totalTrades)) : null
+  const sellPct = buyPct !== null ? 1 - buyPct : null
+
+  const top10Pct = card.top10Pct
+  const top10Clamped = top10Pct !== null ? Math.max(0, Math.min(100, top10Pct)) : 0
+  const top10Warn = top10Pct !== null && top10Pct >= 60
+
+  const mintKnown = card.mintAuthority !== null
+  const freezeKnown = card.freezeAuthority !== null
   const authWarn = card.mintAuthority === 'yes' || card.freezeAuthority === 'yes'
   const authSafe = card.mintAuthority === 'no' && card.freezeAuthority === 'no'
 
+  const authSummary = authSafe
+    ? 'Mint & Freeze renounced'
+    : !mintKnown && !freezeKnown
+      ? 'Authority status unavailable'
+      : [
+          card.mintAuthority === 'yes' ? 'Mint active' : card.mintAuthority === 'no' ? 'Mint renounced' : 'Mint N/A',
+          card.freezeAuthority === 'yes'
+            ? 'Freeze active'
+            : card.freezeAuthority === 'no'
+              ? 'Freeze renounced'
+              : 'Freeze N/A',
+        ].join(' · ')
+
   return (
-    <View style={styles.card}>
-      <View style={styles.header}>
-        {card.imageUrl ? (
-          <Image source={{ uri: card.imageUrl }} style={styles.icon} />
-        ) : (
-          <View style={[styles.icon, styles.iconPlaceholder]}>
-            <Text style={styles.iconFallback}>{displaySymbol.slice(0, 2)}</Text>
-          </View>
-        )}
-        <View style={styles.titleCol}>
-          <View style={styles.nameRow}>
-            <Text numberOfLines={1} style={styles.symbol}>
+    <View style={styles.wrap}>
+      {/* Hero Token + Freshness */}
+      <View style={styles.heroHeader}>
+        <TokenAvatar imageUrl={card.imageUrl} mint={card.mint} size={36} symbol={displaySymbol} />
+        <View style={styles.heroTitleCol}>
+          <View style={styles.symbolLine}>
+            <Text numberOfLines={1} style={styles.symbolText}>
               {displaySymbol}
             </Text>
-            {showName ? (
-              <Text numberOfLines={1} style={styles.name}>
-                {card.name}
-              </Text>
-            ) : null}
+            <Text numberOfLines={1} style={styles.pairText}>
+              · {pairLabel}
+            </Text>
           </View>
-          <Text numberOfLines={1} style={styles.poolText}>
-            Pool: {card.poolName || (card.poolAddress ? shortAddr(card.poolAddress) : '—')}
+          {freshnessText ? (
+            <Text style={[styles.freshnessText, isStaleOrOld && { color: PALETTE.amber }]}>{freshnessText}</Text>
+          ) : null}
+        </View>
+      </View>
+
+      {/* Price + CoinGecko 24h Sparkline (stacked below 400dp, side-by-side >= 400dp) */}
+      {isWide ? (
+        <View style={styles.priceRowWide}>
+          <View style={styles.priceColWide}>
+            <Text
+              adjustsFontSizeToFit
+              maxFontSizeMultiplier={1.2}
+              minimumFontScale={0.75}
+              numberOfLines={1}
+              style={styles.heroPrice}
+            >
+              {formatUsd(card.priceUsd)}
+            </Text>
+          </View>
+          <View style={styles.sparkColWide}>
+            <Sparkline compact height={44} mint={card.mint} pool={card.poolAddress} showCaption />
+          </View>
+        </View>
+      ) : (
+        <View style={styles.priceColNarrow}>
+          <Text
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.2}
+            minimumFontScale={0.75}
+            numberOfLines={1}
+            style={styles.heroPrice}
+          >
+            {formatUsd(card.priceUsd)}
+          </Text>
+          <Sparkline height={52} mint={card.mint} pool={card.poolAddress} showCaption />
+        </View>
+      )}
+
+      <View style={styles.hairline} />
+
+      {/* Row 1: Liquidity | Pool Age */}
+      <View style={styles.splitRow}>
+        <View style={styles.splitHalf}>
+          <Text style={styles.metricLabel}>Liquidity</Text>
+          <Text style={styles.metricValue}>{formatUsd(card.liquidityUsd)}</Text>
+        </View>
+        <View style={styles.vertHairline} />
+        <View style={styles.splitHalf}>
+          <Text style={styles.metricLabel}>Pool age</Text>
+          <Text style={styles.metricValue}>{formatAgeHours(card.poolAgeHours)}</Text>
+        </View>
+      </View>
+
+      <View style={styles.hairline} />
+
+      {/* Row 2: 24h Buy / Sell + 2-color pressure bar */}
+      <View style={styles.metricBlock}>
+        <View style={styles.rowBetween}>
+          <Text style={styles.metricLabel}>24h buy / sell</Text>
+          <Text
+            style={[
+              styles.metricValue,
+              card.buySellRatio !== null && card.buySellRatio < 0.8 && { color: PALETTE.amber },
+            ]}
+          >
+            {card.buySellRatio !== null ? `${card.buySellRatio.toFixed(2)}x` : '—'}
           </Text>
         </View>
-        <View style={styles.priceCol}>
-          <Text style={[styles.price, TABULAR_NUMS]}>{formatUsd(card.priceUsd)}</Text>
+
+        {buyPct !== null && sellPct !== null ? (
+          <View style={styles.pressureTrack}>
+            <View style={[styles.pressureBuy, { flex: buyPct }]} />
+            <View style={styles.pressureGap} />
+            <View style={[styles.pressureSell, { flex: sellPct }]} />
+          </View>
+        ) : (
+          <View style={styles.pressureTrackIdle} />
+        )}
+
+        <View style={styles.rowBetween}>
+          <Text style={styles.tradeSub}>{card.buys24h !== null ? `${buys.toLocaleString()} buys` : 'Buys —'}</Text>
+          <Text style={styles.tradeSub}>{card.sells24h !== null ? `${sells.toLocaleString()} sells` : 'Sells —'}</Text>
         </View>
       </View>
 
-      <View style={styles.grid}>
-        <MetricTile label="Liquidity" source="CoinGecko" value={formatUsd(card.liquidityUsd)} />
-        <MetricTile label="Pool Age" source="CoinGecko" value={formatAgeHours(card.poolAgeHours)} />
-        <MetricTile
-          label="24h Buy / Sell"
-          source="CoinGecko"
-          value={
-            card.buySellRatio !== null
-              ? `${card.buySellRatio.toFixed(2)}x (${card.buys24h ?? 0}/${card.sells24h ?? 0})`
-              : '—'
-          }
-          warn={card.buySellRatio !== null && card.buySellRatio < 0.8}
-        />
-        <MetricTile
-          label="Top-10 Holders"
-          source="Holders"
-          value={card.top10Pct !== null ? `${card.top10Pct.toFixed(1)}%` : '—'}
-          warn={card.top10Pct !== null && card.top10Pct >= 60}
-        />
-        <MetricTile
-          label="Authorities"
-          source="On-chain"
-          value={`${mintStatus} · ${freezeStatus}`}
-          warn={authWarn}
-          good={authSafe}
-          wide
-        />
+      <View style={styles.hairline} />
+
+      {/* Row 3: Top-10 Holders */}
+      <View style={styles.inlineMetricRow}>
+        <Text style={styles.metricLabel}>Top-10 holders</Text>
+        <View style={styles.holderRight}>
+          <View style={styles.holderTrack}>
+            <View
+              style={[
+                styles.holderFill,
+                {
+                  width: `${top10Clamped}%`,
+                  backgroundColor: top10Warn ? PALETTE.amber : '#D6D9DE',
+                },
+              ]}
+            />
+          </View>
+          <Text style={[styles.metricValue, styles.holderVal, top10Warn && { color: PALETTE.amber }]}>
+            {top10Pct !== null ? `${top10Pct.toFixed(1)}%` : 'N/A'}
+          </Text>
+        </View>
       </View>
 
-      <AttributionFooter asOf={card.asOf} compact stale={card.stale} />
-    </View>
-  )
-}
+      <View style={styles.hairline} />
 
-function MetricTile({
-  label,
-  value,
-  source,
-  warn = false,
-  good = false,
-  wide = false,
-}: {
-  label: string
-  value: string
-  source: string
-  warn?: boolean
-  good?: boolean
-  wide?: boolean
-}) {
-  return (
-    <View style={[styles.tile, wide && styles.tileWide, warn && styles.tileWarn]}>
-      <View style={styles.tileTop}>
-        <Text style={styles.tileLabel}>{label}</Text>
-        <Text style={styles.tileSrc}>{source}</Text>
+      {/* Row 4: Authorities */}
+      <View style={styles.inlineMetricRow}>
+        <Text style={styles.metricLabel}>Authorities</Text>
+        <View style={styles.authRight}>
+          {authWarn ? (
+            <IconAlertTriangle color={PALETTE.amber} size={15} />
+          ) : (
+            <IconCheckCircle color={authSafe ? PALETTE.up : PALETTE.muted} size={15} />
+          )}
+          <Text
+            numberOfLines={1}
+            style={[styles.authText, authWarn && { color: PALETTE.amber }, authSafe && { color: PALETTE.text }]}
+          >
+            {authSummary}
+          </Text>
+        </View>
       </View>
-      <Text
-        adjustsFontSizeToFit
-        minimumFontScale={0.72}
-        numberOfLines={1}
-        style={[
-          styles.tileVal,
-          wide && styles.tileValWide,
-          TABULAR_NUMS,
-          good && !warn && styles.tileValGood,
-          warn && styles.tileValWarn,
-        ]}
-      >
-        {value}
-      </Text>
+
+      <View style={styles.hairline} />
+
+      <AttributionFooter compact stale={card.stale} />
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: PALETTE.surface,
-    borderColor: PALETTE.border,
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 12,
-    gap: 10,
+  wrap: {
+    gap: 11,
+    paddingTop: 2,
   },
-  header: {
+  heroHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 11,
   },
-  icon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: PALETTE.surfaceElevated,
-  },
-  iconPlaceholder: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: PALETTE.borderStrong,
-  },
-  iconFallback: {
-    color: PALETTE.text,
-    fontWeight: '700',
-    fontSize: 13,
-  },
-  titleCol: {
+  heroTitleCol: {
     flex: 1,
     gap: 2,
   },
-  nameRow: {
+  symbolLine: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 6,
+    gap: 7,
   },
-  symbol: {
-    color: PALETTE.text,
-    fontSize: 16,
-    fontWeight: '800',
+  symbolText: {
+    ...TYPE.tokenSymbol,
   },
-  name: {
+  pairText: {
+    ...TYPE.body,
     color: PALETTE.muted,
-    fontSize: 13,
     flexShrink: 1,
   },
-  poolText: {
+  freshnessText: {
+    ...TYPE.captionTabular,
     color: PALETTE.dim,
-    fontSize: 12,
   },
-  priceCol: {
-    alignItems: 'flex-end',
-    gap: 2,
-  },
-  price: {
-    color: PALETTE.text,
-    fontSize: 20,
-    fontWeight: '800',
-  },
-  sourceTag: {
-    color: PALETTE.dim,
-    fontSize: 10,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  grid: {
+  priceRowWide: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  priceColWide: {
+    flex: 1.15,
+    justifyContent: 'center',
+  },
+  sparkColWide: {
+    flex: 0.95,
+  },
+  priceColNarrow: {
+    gap: 6,
+  },
+  heroPrice: {
+    ...TYPE.heroPrice,
+  },
+  hairline: {
+    height: 1,
+    width: '100%',
+    backgroundColor: PALETTE.hairline,
+  },
+  splitRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  splitHalf: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
     gap: 8,
   },
-  tile: {
-    width: '48.6%',
-    backgroundColor: PALETTE.surfaceElevated,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: PALETTE.border,
-    padding: 10,
-    gap: 3,
+  vertHairline: {
+    width: 1,
+    height: 20,
+    backgroundColor: PALETTE.hairline,
   },
-  tileWide: {
-    width: '100%',
+  metricBlock: {
+    gap: 7,
   },
-  tileWarn: {
-    borderColor: PALETTE.amberBorder,
-    backgroundColor: PALETTE.amberBg,
-  },
-  tileTop: {
+  rowBetween: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
   },
-  tileLabel: {
-    color: PALETTE.muted,
-    fontSize: 12,
-    fontWeight: '600',
+  metricLabel: {
+    ...TYPE.body,
+    color: PALETTE.secondary,
+    fontSize: 13,
+    lineHeight: 18,
   },
-  tileSrc: {
-    color: PALETTE.dim,
-    fontSize: 11,
-  },
-  tileVal: {
+  metricValue: {
+    ...TYPE.rowMetric,
     color: PALETTE.text,
-    fontSize: 18,
-    fontWeight: '800',
   },
-  tileValWide: {
-    fontSize: 14,
+  pressureTrack: {
+    flexDirection: 'row',
+    height: 4,
+    width: '100%',
+    borderRadius: 2,
+    overflow: 'hidden',
   },
-  tileValGood: {
-    color: PALETTE.up,
+  pressureTrackIdle: {
+    height: 4,
+    width: '100%',
+    borderRadius: 2,
+    backgroundColor: PALETTE.surfaceHigh,
   },
-  tileValWarn: {
-    color: PALETTE.amber,
+  pressureBuy: {
+    backgroundColor: PALETTE.up,
+    borderRadius: 2,
+  },
+  pressureGap: {
+    width: 3,
+    backgroundColor: PALETTE.bg,
+  },
+  pressureSell: {
+    backgroundColor: PALETTE.down,
+    borderRadius: 2,
+  },
+  tradeSub: {
+    ...TYPE.caption,
+    color: PALETTE.muted,
+    fontVariant: ['tabular-nums'],
+  },
+  inlineMetricRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  holderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  holderTrack: {
+    width: 96,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: PALETTE.surfaceHigh,
+    overflow: 'hidden',
+  },
+  holderFill: {
+    height: 4,
+    borderRadius: 2,
+  },
+  holderVal: {
+    minWidth: 48,
+    textAlign: 'right',
+  },
+  authRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 1,
+  },
+  authText: {
+    ...TYPE.bodyMedium,
+    fontSize: 13,
+    lineHeight: 18,
+    color: PALETTE.secondary,
+    flexShrink: 1,
   },
 })

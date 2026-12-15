@@ -1,6 +1,6 @@
-import React from 'react'
-import { Linking, StyleSheet, Text, View } from 'react-native'
-import { PALETTE } from '@/theme'
+import React, { useEffect, useState } from 'react'
+import { Linking, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { FONT, PALETTE, TYPE, formatRelativeTime } from '@/theme'
 
 export function AttributionFooter({
   asOf,
@@ -11,31 +11,59 @@ export function AttributionFooter({
   stale?: boolean
   compact?: boolean
 }) {
-  const timeLabel = asOf ? new Date(asOf).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null
+  const { width } = useWindowDimensions()
+  const isNarrow = width < 400
+  const [nowMs, setNowMs] = useState(() => Date.now())
+
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 30_000)
+    return () => clearInterval(id)
+  }, [])
+
+  const rel = formatRelativeTime(asOf, nowMs)
+  const ageSec = asOf ? Math.max(0, Math.round((nowMs - Date.parse(asOf)) / 1000)) : 0
+  const isAmber = stale || ageSec > 300
 
   return (
     <View style={[styles.wrap, compact && styles.wrapCompact]}>
-      <View style={styles.row}>
-        <Text
-          accessibilityRole="link"
-          onPress={() => void Linking.openURL('https://www.coingecko.com/en/api')}
-          style={styles.link}
-        >
-          Data provided by CoinGecko
-        </Text>
-        <Text style={styles.sep}>·</Text>
-        <Text
-          accessibilityRole="link"
-          onPress={() => void Linking.openURL('https://www.geckoterminal.com')}
-          style={styles.link}
-        >
-          On-chain data by GeckoTerminal
-        </Text>
-      </View>
-      {timeLabel ? (
-        <Text style={[styles.meta, stale && styles.stale]}>
-          {stale ? `As of ${timeLabel} · cached fallback` : `Updated ${timeLabel}`}
-        </Text>
+      {isNarrow ? (
+        <View style={styles.narrowStack}>
+          <Text
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL('https://www.coingecko.com/en/api')}
+            style={styles.link}
+          >
+            Data provided by CoinGecko
+          </Text>
+          <Text
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL('https://www.geckoterminal.com')}
+            style={styles.link}
+          >
+            On-chain data by GeckoTerminal
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.row}>
+          <Text
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL('https://www.coingecko.com/en/api')}
+            style={styles.link}
+          >
+            Data provided by CoinGecko
+          </Text>
+          <Text style={styles.sep}>·</Text>
+          <Text
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL('https://www.geckoterminal.com')}
+            style={styles.link}
+          >
+            On-chain data by GeckoTerminal
+          </Text>
+        </View>
+      )}
+      {rel ? (
+        <Text style={[styles.meta, isAmber && styles.stale]}>{isAmber ? `Cached ${rel}` : `Updated ${rel}`}</Text>
       ) : null}
     </View>
   )
@@ -55,18 +83,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
+  narrowStack: {
+    gap: 4,
+    alignItems: 'flex-start',
+  },
   link: {
-    color: PALETTE.accent,
+    fontFamily: FONT.uiMedium,
     fontSize: 12,
+    lineHeight: 17,
+    includeFontPadding: false,
+    color: PALETTE.secondary,
     textDecorationLine: 'underline',
   },
   sep: {
+    ...TYPE.caption,
     color: PALETTE.dim,
-    fontSize: 12,
   },
   meta: {
+    ...TYPE.captionTabular,
     color: PALETTE.dim,
-    fontSize: 11,
   },
   stale: {
     color: PALETTE.amber,

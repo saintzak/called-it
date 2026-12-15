@@ -1,13 +1,15 @@
 import '../global.css'
 
-import Ionicons from '@expo/vector-icons/Ionicons'
 import * as Linking from 'expo-linking'
 import * as Notifications from 'expo-notifications'
 import { useRouter } from 'expo-router'
 import { Tabs } from 'expo-router/js-tabs'
 import { useEffect, useRef } from 'react'
+import { StyleSheet, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { IconTabAudit, IconTabCall, IconTabRecord, IconTabTrust } from '@/components/receipt'
 import { AppProviders } from '@/features/core/data-access/app-providers'
-import { PALETTE } from '@/theme'
+import { FONT, PALETTE } from '@/theme'
 
 export default function Layout() {
   return (
@@ -17,8 +19,13 @@ export default function Layout() {
   )
 }
 
+function TabIconWrap({ focused, children }: { focused: boolean; children: React.ReactNode }) {
+  return <View style={[styles.iconPill, focused && styles.iconPillActive]}>{children}</View>
+}
+
 function AppTabs() {
   const router = useRouter()
+  const insets = useSafeAreaInsets()
   const handledNotifIdRef = useRef<string | null>(null)
 
   useEffect(() => {
@@ -58,21 +65,32 @@ function AppTabs() {
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: PALETTE.bg },
-        tabBarActiveTintColor: PALETTE.accent,
+        tabBarActiveTintColor: PALETTE.text,
         tabBarHideOnKeyboard: true,
-        tabBarInactiveTintColor: PALETTE.dim,
+        tabBarInactiveTintColor: PALETTE.muted,
+        tabBarLabelStyle: {
+          fontFamily: FONT.uiMedium,
+          fontSize: 11,
+          lineHeight: 14,
+          includeFontPadding: false,
+        },
         tabBarStyle: {
-          backgroundColor: PALETTE.surface,
-          borderTopColor: PALETTE.border,
+          backgroundColor: PALETTE.tabBarBg,
+          borderTopColor: PALETTE.hairline,
           borderTopWidth: 1,
+          height: 56 + insets.bottom,
+          paddingTop: 6,
+          paddingBottom: Math.max(6, insets.bottom),
         },
       }}
     >
       <Tabs.Screen
         name="(call)"
         options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'flash' : 'flash-outline'} size={size} />
+          tabBarIcon: ({ color, focused }) => (
+            <TabIconWrap focused={focused}>
+              <IconTabCall color={color as string} size={19} />
+            </TabIconWrap>
           ),
           title: 'Call',
         }}
@@ -80,8 +98,10 @@ function AppTabs() {
       <Tabs.Screen
         name="record"
         options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'stats-chart' : 'stats-chart-outline'} size={size} />
+          tabBarIcon: ({ color, focused }) => (
+            <TabIconWrap focused={focused}>
+              <IconTabRecord color={color as string} size={19} />
+            </TabIconWrap>
           ),
           title: 'Record',
         }}
@@ -89,8 +109,10 @@ function AppTabs() {
       <Tabs.Screen
         name="audit"
         options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'qr-code' : 'qr-code-outline'} size={size} />
+          tabBarIcon: ({ color, focused }) => (
+            <TabIconWrap focused={focused}>
+              <IconTabAudit color={color as string} size={19} />
+            </TabIconWrap>
           ),
           title: 'Audit',
         }}
@@ -98,17 +120,28 @@ function AppTabs() {
       <Tabs.Screen
         name="info"
         options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons
-              color={color as string}
-              name={focused ? 'shield-checkmark' : 'shield-checkmark-outline'}
-              size={size}
-            />
+          tabBarIcon: ({ color, focused }) => (
+            <TabIconWrap focused={focused}>
+              <IconTabTrust color={color as string} size={19} />
+            </TabIconWrap>
           ),
-          title: 'Info',
+          title: 'Trust',
         }}
       />
       <Tabs.Screen name="share" options={{ href: null }} />
     </Tabs>
   )
 }
+
+const styles = StyleSheet.create({
+  iconPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconPillActive: {
+    backgroundColor: PALETTE.tabActivePill,
+  },
+})

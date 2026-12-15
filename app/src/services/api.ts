@@ -4,6 +4,7 @@ import type {
   CallSnapshot,
   CallerVerdict,
   MintFreezeFlags,
+  OhlcvTuple,
   PortfolioScoreSummary,
   VerdictMode,
 } from '@/core/index'
@@ -113,6 +114,16 @@ export interface ScoreResponse {
   attribution: AttributionInfo
 }
 
+export interface OhlcvSeriesResponse {
+  pool: string
+  mint: string
+  timeframe: 'minute' | 'hour'
+  candles: OhlcvTuple[]
+  asOf: string
+  stale: boolean
+  attribution: AttributionInfo
+}
+
 export interface SeekerProfileResponse {
   found: boolean
   input: string
@@ -194,5 +205,20 @@ export const api = {
 
   getSeekerProfile(addrOrDomain: string): Promise<SeekerProfileResponse> {
     return fetchJson<SeekerProfileResponse>(`${API_BASE}/api/seeker/${encodeURIComponent(addrOrDomain)}`)
+  },
+
+  getOhlcv(
+    pool: string,
+    mint: string,
+    timeframe: 'minute' | 'hour' = 'hour',
+    limit = 24,
+  ): Promise<OhlcvSeriesResponse> {
+    const qs = new URLSearchParams({
+      pool,
+      mint,
+      timeframe,
+      limit: String(limit),
+    })
+    return fetchJson<OhlcvSeriesResponse>(`${API_BASE}/api/cg/ohlcv?${qs.toString()}`)
   },
 }

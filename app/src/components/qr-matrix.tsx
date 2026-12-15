@@ -1,33 +1,37 @@
 import QRCode from 'qrcode'
 import React, { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
-import Svg, { Rect } from 'react-native-svg'
+import Svg, { Path, Rect } from 'react-native-svg'
 
-export function QrMatrix({ value, size = 200 }: { value: string; size?: number }) {
-  const modules = useMemo(() => {
+export function QrMatrix({ value, size = 220 }: { value: string; size?: number }) {
+  const { count, pathData } = useMemo(() => {
     const qr = QRCode.create(value, { errorCorrectionLevel: 'M' })
-    const count = qr.modules.size
-    const cells: { x: number; y: number }[] = []
-    for (let r = 0; r < count; r += 1) {
-      for (let c = 0; c < count; c += 1) {
+    const n = qr.modules.size
+    const pad = 4
+    const parts: string[] = []
+    for (let r = 0; r < n; r += 1) {
+      let c = 0
+      while (c < n) {
         if (qr.modules.get(r, c)) {
-          cells.push({ x: c, y: r })
+          const start = c
+          while (c < n && qr.modules.get(r, c)) {
+            c += 1
+          }
+          const runWidth = c - start
+          parts.push(`M${start + pad},${r + pad}h${runWidth}v1h-${runWidth}z`)
+        } else {
+          c += 1
         }
       }
     }
-    return { count, cells }
+    return { count: n + pad * 2, pathData: parts.join('') }
   }, [value])
 
-  const pad = 2
-  const viewSize = modules.count + pad * 2
-
   return (
-    <View style={[styles.box, { width: size + 24, height: size + 24 }]}>
-      <Svg height={size} viewBox={`0 0 ${viewSize} ${viewSize}`} width={size}>
-        <Rect fill="#FFFFFF" height={viewSize} width={viewSize} x={0} y={0} />
-        {modules.cells.map((cell) => (
-          <Rect fill="#0A0D12" height={1} key={`${cell.x}-${cell.y}`} width={1} x={cell.x + pad} y={cell.y + pad} />
-        ))}
+    <View style={[styles.box, { width: size, height: size }]}>
+      <Svg height={size} viewBox={`0 0 ${count} ${count}`} width={size}>
+        <Rect fill="#FFFFFF" height={count} width={count} x={0} y={0} />
+        {pathData ? <Path d={pathData} fill="#000000" /> : null}
       </Svg>
     </View>
   )
@@ -36,8 +40,8 @@ export function QrMatrix({ value, size = 200 }: { value: string; size?: number }
 const styles = StyleSheet.create({
   box: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 12,
+    borderRadius: 14,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
