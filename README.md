@@ -76,7 +76,7 @@ Once recorded on Solana Devnet, calls cannot be edited or deleted, and both the 
 
 - **Build Provenance**: Brand-new project built from scratch for the Solana Mobile Long Tail track (no prior codebase reused).
 - **Installable Android Build (`v1.1.0`)**: Universal signed release APK (`arm64-v8a` + `x86_64`, `minSdk 24`, `targetSdk 36`, `versionCode 2`, `versionName 1.1.0`, `104,337,332` bytes, SHA-256 `310B4DA8FD04E875CEA6309640678C44F424FE45D1BEAAF2640EA273FE6D52AF`, `0` CoinGecko secrets embedded) compiled locally via `./gradlew assembleRelease` — download [called-it-v1.1.0-universal-release.apk](https://github.com/saintzak/called-it/releases/download/v1.1.0/called-it-v1.1.0-universal-release.apk) ([Release v1.1.0](https://github.com/saintzak/called-it/releases/tag/v1.1.0); baseline [Release v1.0.0](https://github.com/saintzak/called-it/releases/tag/v1.0.0) preserved).
-- **Demo Video (`1:36`, `<= 3:00`)**: [Watch 1080p Walkthrough](https://called-it-api.vercel.app/demo.html) · [Direct MP4 Download (3.08 MB)](https://github.com/saintzak/called-it/releases/download/v1.1.0/called-it-demo-v1.1.0-1080p.mp4) (`96.40s`, SHA-256 `EF7252CD19893FFD821F8939333F3FDB4A1D3C6FA79E17DCFA65AD6A3FCBDA16`).
+- **Demo Video (`2:08` Narrated, `<= 3:00`)**: [Watch 1080p Walkthrough](https://called-it-api.vercel.app/demo.html) · [Direct MP4 Download (6.42 MB)](https://github.com/saintzak/called-it/releases/download/v1.1.0/called-it-demo-v1.1.0-1080p.mp4) (`127.59s`, narrated 1080p H.264 + 48 kHz stereo AAC, SHA-256 `7FEFC3EC773F89EF5B1B737FFF522EABD4D6718AC911F2F83C4D9DB23291C018`).
 
 ### Judge Quick-Start (0 SOL Required)
 
