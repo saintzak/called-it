@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CALLED IT — 1080p Demo Walkthrough</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0e11;
+      --card: #12171d;
+      --border: #242e3a;
+      --text: #f4f7fa;
+      --muted: #9aa7b5;
+      --accent: #14f195;
+      --link: #7dd3fc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 16px 48px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+    }
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+    .player-wrap {
+      background: #000;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .card {
+      margin-top: 20px;
+      padding: 18px 20px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+    ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+    li {
+      margin: 6px 0;
+      font-size: 14px;
+    }
+    a {
+      color: var(--link);
+      text-decoration: none;
+    }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: #dbe4ee;
+      word-break: break-all;
+    }
+    footer {
+      margin-top: 28px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>CALLED IT — Solana Seeker Demo (2:00)</h1>
+    <p class="subtitle">
+      Prove it before you trade it: Android Share Sheet intake, CoinGecko Pro safety metrics, 0-SOL sponsored MWA 2.0 commits on Solana Devnet, live notification resolution, and QR caller audit.
+    </p>
+    <div class="player-wrap">
+      <video controls playsinline preload="metadata" style="width:100%;max-width:960px;border-radius:12px;background:#000">
+        <source src="https://github.com/saintzak/called-it/releases/download/v1.0.0/called-it-demo-1080p.mp4" type="video/mp4" />
+        <p>Your browser does not support HTML5 video playback. Download the <a href="https://github.com/saintzak/called-it/releases/download/v1.0.0/called-it-demo-1080p.mp4">1080p MP4 demo</a> directly.</p>
+      </video>
+    </div>
+    <section class="card">
+      <h2>Release Artifacts &amp; Verification Checksums</h2>
+      <ul>
+        <li>
+          <strong>Demo Video (1080p MP4, 119.67s, 3,476,080 bytes):</strong>
+          <a href="https://github.com/saintzak/called-it/releases/download/v1.0.0/called-it-demo-1080p.mp4">Download called-it-demo-1080p.mp4</a><br />
+          <code>SHA-256: 49157069C2B0E4E2FE013B0AE1050A33E81627527E488C9C8906D6BC6BDFF3DF</code>
+        </li>
+        <li>
+          <strong>Universal Signed Release APK (v1.0.0, arm64-v8a + x86_64, 103,772,816 bytes):</strong>
+          <a href="https://github.com/saintzak/called-it/releases/download/v1.0.0/called-it-v1.0.0-universal-release.apk">Download called-it-v1.0.0-universal-release.apk</a><br />
+          <code>SHA-256: 9D4C13AB723EB25D7958EDFCD11B9E48F342982724836D1AA8D927175DC57FCC</code>
+        </li>
+        <li>
+          <strong>Public Source Repository:</strong>
+          <a href="https://github.com/saintzak/called-it">https://github.com/saintzak/called-it</a>
+        </li>
+        <li>
+          <strong>Verified 0-SOL Demo Wallet:</strong>
+          <code>5VKupeHZKmjBQbGEb3J7rCpdQPikhYde2BbHcWRu1N8g</code> (<a href="/api/score/5VKupeHZKmjBQbGEb3J7rCpdQPikhYde2BbHcWRu1N8g?mode=audit">Live Audit JSON</a>)
+        </li>
+        <li>
+          <strong>Backend Health:</strong>
+          <a href="/api/health">/api/health</a>
+        </li>
+      </ul>
+    </section>
+    <footer>
+      <a href="https://www.coingecko.com/en/api">Data provided by CoinGecko</a> ·
+      <a href="https://www.geckoterminal.com">On-chain data by GeckoTerminal</a>
+    </footer>
+  </main>
+</body>
+</html>

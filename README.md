@@ -75,8 +75,8 @@ Once recorded on Solana Devnet, calls cannot be edited or deleted, and both the 
 ## Installable APK, Demo Video & Judge Quick-Start
 
 - **Build Provenance**: Brand-new project built from scratch for the Solana Mobile Long Tail track (no prior codebase reused).
-- **Android Build**: Universal signed release APK (`arm64-v8a` + `x86_64`, `minSdk 24`, `targetSdk 36`, `versionName 1.0.0`, `103,772,816` bytes, SHA-256 `9D4C13AB723EB25D7958EDFCD11B9E48F342982724836D1AA8D927175DC57FCC`) compiled locally via `./gradlew assembleRelease` (GitHub Release APK download URL added on public release).
-- **Demo Video (`<= 3:00`)**: Public 1080p walkthrough link added on final release publish.
+- **Android Build**: Universal signed release APK (`arm64-v8a` + `x86_64`, `minSdk 24`, `targetSdk 36`, `versionName 1.0.0`, `103,772,816` bytes, SHA-256 `9D4C13AB723EB25D7958EDFCD11B9E48F342982724836D1AA8D927175DC57FCC`) compiled locally via `./gradlew assembleRelease` — download [called-it-v1.0.0-universal-release.apk](https://github.com/saintzak/called-it/releases/download/v1.0.0/called-it-v1.0.0-universal-release.apk) ([Release v1.0.0](https://github.com/saintzak/called-it/releases/tag/v1.0.0)).
+- **Demo Video (`<= 3:00`)**: [Watch 2:00 1080p Walkthrough](https://called-it-api.vercel.app/demo.html) · [Direct MP4 Download (3.48 MB)](https://github.com/saintzak/called-it/releases/download/v1.0.0/called-it-demo-1080p.mp4) (SHA-256 `49157069C2B0E4E2FE013B0AE1050A33E81627527E488C9C8906D6BC6BDFF3DF`).
 
 ### Judge Quick-Start (0 SOL Required)
 
