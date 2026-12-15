@@ -76,7 +76,7 @@ Once recorded on Solana Devnet, calls cannot be edited or deleted, and both the 
 
 - **Build Provenance**: Brand-new project built from scratch for the Solana Mobile Long Tail track (no prior codebase reused).
 - **Installable Android Build (`v1.1.0`)**: Universal signed release APK (`arm64-v8a` + `x86_64`, `minSdk 24`, `targetSdk 36`, `versionCode 2`, `versionName 1.1.0`, `104,337,332` bytes, SHA-256 `310B4DA8FD04E875CEA6309640678C44F424FE45D1BEAAF2640EA273FE6D52AF`, `0` CoinGecko secrets embedded) compiled locally via `./gradlew assembleRelease` — download [called-it-v1.1.0-universal-release.apk](https://github.com/saintzak/called-it/releases/download/v1.1.0/called-it-v1.1.0-universal-release.apk) ([Release v1.1.0](https://github.com/saintzak/called-it/releases/tag/v1.1.0); baseline [Release v1.0.0](https://github.com/saintzak/called-it/releases/tag/v1.0.0) preserved).
-- **Demo Video (`1:36`, `<= 3:00`)**: [Watch 1080p Walkthrough](https://called-it-api.vercel.app/demo.html) · [Direct MP4 Download (3.08 MB)](https://github.com/saintzak/called-it/releases/download/v1.1.0/called-it-demo-v1.1.0-1080p.mp4) (`96.40s`, SHA-256 `3F09A88C63C8E2F1C4662A568B33417DB63D0F03C6B09F293EE4975541200D3E`).
+- **Demo Video (`1:36`, `<= 3:00`)**: [Watch 1080p Walkthrough](https://called-it-api.vercel.app/demo.html) · [Direct MP4 Download (3.08 MB)](https://github.com/saintzak/called-it/releases/download/v1.1.0/called-it-demo-v1.1.0-1080p.mp4) (`96.40s`, SHA-256 `EF7252CD19893FFD821F8939333F3FDB4A1D3C6FA79E17DCFA65AD6A3FCBDA16`).
 
 ### Judge Quick-Start (0 SOL Required)
 
@@ -107,6 +107,8 @@ Additional verified `v1.1.0` captures ([`01-call-360dp.png`](./docs/screenshots/
 ## Known Limitations
 
 - **Devnet Commits vs. Mainnet Candles**: On-chain `ci1` memos anchor on Solana Devnet (enabling zero-cost judge testing via MWA fee sponsorship), while token conditions and 1:1 benchmark OHLCV candles query Solana Mainnet pools via CoinGecko Pro.
+- **Devnet Cluster Permanence**: Calls are immutable within Solana Devnet history, but Devnet is a test cluster whose ledger state is not guaranteed permanent across cluster resets.
+- **Off-Chain Trust Signatures**: Trust-tab `Sign in with Solana` and `Sign a message` flows display the wallet's returned signed output without running local ed25519 signature verification in `v1.1.0`.
 - **Transient Empty Candle Responses**: A temporarily empty CoinGecko candle response is shown as Unscorable until the next refresh; closed windows are cached in-memory per proxy isolate (`ttlMs = 86,400,000`).
 - **Emulator vs. Hardware MWA**: On-device Seeker `SGT` NFTs and `.skr` domains resolve against Solana Mainnet, while emulator E2E testing uses Solana Mobile Fake Wallet on Devnet with emulated/virtualscene dual cameras.
 
@@ -167,3 +169,5 @@ cd android
 ## License
 
 [MIT](./LICENSE)
+
+Bundled UI typography (`Inter`, `Space Grotesk`, and `DM Mono`) is licensed under the SIL Open Font License 1.1; see [`app/assets/fonts/OFL.txt`](./app/assets/fonts/OFL.txt).
